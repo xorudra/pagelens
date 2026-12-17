@@ -1,3 +1,6 @@
+Warning: fs was declared with const; use let for reassignable variables.
+Warning: p was declared with const; use let for reassignable variables.
+Warning: d was declared with const; use let for reassignable variables.
 # PageLens
 
 PageLens is a Manifest V3 Chrome extension for inspecting page design and collecting references from the current tab. Click the toolbar button to open its tools; PageLens does not run on a page until you invoke it.
@@ -49,6 +52,6 @@ Screenshot capture and responsive reference capture require the installed extens
 
 For illustrated troubleshooting, use the [installation guide](https://xorudra.github.io/pagelens/install.html). To update PageLens, extract the new ZIP over the folder already loaded in your browser, then click **Reload** on the extensions page.
 
-Some pages cannot be inspected, including browser settings and Chrome Web Store pages. A site may block the responsive preview from embedding. Full-page capture is limited to 40 screens and may repeat sticky elements. Clone Page downloads a ZIP with a rendered HTML snapshot, accessible CSS rules, and only the selected image/assets, fonts, and media that the browser can fetch. Unselected or blocked files stay linked to their original URLs. It does not include the original project source, scripts, backend, or application behavior. Use collected content and assets only when you have permission.
+Some pages cannot be inspected, including browser settings and Chrome Web Store pages. A site may block the responsive preview from embedding. Full-page capture is limited to 40 screens and may repeat sticky elements. Clone Page downloads a ZIP with a rendered HTML snapshot, accessible CSS rules, and selected images/assets, fonts, and media that the browser can fetch. The ZIP includes PROMPT.md with a code-backed rebuild brief and `snapshot.json` with the viewport, element/style counts, asset totals, and capture limits; `assets.json` records each listed asset's result. Analysis covers up to 12,000 elements, CSS collection up to 3,000 rules per stylesheet and 1,000,000 characters total, and the asset report lists up to 1,000 URLs. The ZIP checks up to 100 selected assets, with a 3 MB per-file and 20 MB combined download limit. Unselected or blocked files stay linked to their original URLs. It does not include the original project source, scripts, backend, or application behavior. Use collected content and assets only when you have permission.
 
 Swap Fonts retrieves the full Google Fonts family list from the upstream catalog and lets you apply a family to the whole page, headings, body text, or a selected element.
