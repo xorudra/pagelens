@@ -1,6 +1,3 @@
-Warning: fs was declared with const; use let for reassignable variables.
-Warning: p was declared with const; use let for reassignable variables.
-Warning: d was declared with const; use let for reassignable variables.
 # PageLens
 
 PageLens is a Manifest V3 Chrome extension for inspecting page design and collecting references from the current tab. Click the toolbar button to open its tools; PageLens does not run on a page until you invoke it.

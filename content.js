@@ -1,5 +1,3 @@
-Warning: fs was declared with const; use let for reassignable variables.
-Warning: p was declared with const; use let for reassignable variables.
 (() => {
   // Cosmetic filters can collapse injected overlays with !important rules.
   // Keep PageLens's viewport host usable while leaving page styles untouched.
