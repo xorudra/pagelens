@@ -167,7 +167,7 @@
   const highlight = shadow.getElementById("highlight");
   const toast = shadow.getElementById("toast");
   const defaultPreferences = { dock: "bottom", captureMode: "visible", responsiveWidths: [375, 768, 1280], responsiveSyncScroll: false, responsiveOverlayOpacity: 50, hiddenTools: [], toolOrder: tools.map((item) => item[0]), cloneIncludes: { assets: true, fonts: true, media: true } };
-  const state = { tool: null, minimized: false, selected: null, picking: false, measuring: false, fontInspecting: false, firstPoint: null, history: [], fontStyle: null, fontLink: null, fontCatalog: null, fontCatalogLoading: false, fontCatalogLoaded: false, responsiveFrames: [], responsiveBoundFrames: new WeakMap(), responsiveSyncing: false, responsiveOverlayUrl: "", responsiveOverlayEnabled: false, screenshotCanvas: null, originalScreenshot: null, editorMode: "view", editorHistory: [], editorRedo: [], annotationColor: "#ff4d8d", annotationText: "Note", captureCancel: false, capturing: false, assets: null, selectedAssets: new Set(), clonePreviewHtml: "", clonePreviewCss: "", cloneZipFiles: [], cloneSelectedFile: "index.html", clonePackageReady: false, clonePreviewObjectUrl: "", cloneCodeFindCursor: 0, cloneAssetReport: null, promptInputs: { goal: "", audience: "", framework: "" }, promptDraft: "", preferences: { ...defaultPreferences } };
+  const state = { tool: null, minimized: false, selected: null, picking: false, measuring: false, fontInspecting: false, firstPoint: null, history: [], fontStyle: null, fontLink: null, fontCatalog: null, fontCatalogLoading: false, fontCatalogLoaded: false, responsiveFrames: [], responsiveBoundFrames: new WeakMap(), responsiveSyncing: false, responsiveOverlayUrl: "", responsiveOverlayEnabled: false, screenshotCanvas: null, originalScreenshot: null, editorMode: "view", editorHistory: [], editorRedo: [], annotationColor: "#ff4d8d", annotationText: "Note", captureCancel: false, capturing: false, assets: null, selectedAssets: new Set(), clonePreviewHtml: "", clonePreviewCss: "", clonePreviewViewport: { width: 0, height: 0 }, cloneZipFiles: [], cloneSelectedFile: "index.html", clonePackageReady: false, clonePreviewObjectUrl: "", cloneCodeFindCursor: 0, cloneAssetReport: null, promptInputs: { goal: "", audience: "", framework: "" }, promptDraft: "", preferences: { ...defaultPreferences } };
   const icons = [
     `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4M3 16v4a1 1 0 0 0 1 1h4m8 0h4a1 1 0 0 0 1-1v-4M10 8l6 7-3 .2 1.2 3.3-1.8.7-1.3-3.3-2 2z"/></svg>`,
     `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="1.5"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>`,
@@ -834,8 +834,8 @@
     const breakpoints = details.mediaQueries.map((query) => `- ${query}`).join("\n") || "No readable responsive rules found.";
     return `# Design reference: ${details.title}\n\nSource: ${details.url}\n\n${details.description ? `> ${details.description}\n\n` : ""}## Page\n\n- Viewport: ${details.viewport}\n- Page title: ${details.title}\n- Elements analyzed: ${details.analysis.elementsScanned}${details.analysis.mayBeTruncated ? ` of more than ${details.analysis.elementLimit}` : ""}\n\n## Color palette\n\n${details.colors.slice(0, 20).map((c) => `- ${c.color} (${c.count} visible observations)`).join("\n") || "- No colors detected"}\n\n## Typography\n\n${details.fonts.slice(0, 16).map((f) => `- ${f.fontFamily}; ${f.fontSize}; ${f.fontStyle} ${f.fontWeight}; line-height ${f.lineHeight}; letter spacing ${f.letterSpacing}; transform ${f.textTransform}; alignment ${f.textAlign}`).join("\n") || "- No text styles detected"}\n\n## Spacing and layout tokens\n\n${details.spacing.map((item) => `- ${item.value} (${item.count} visible observations)`).join("\n") || "- No spacing tokens detected"}\n\n## Component samples\n\n${components}\n\n## Responsive rules\n\n${breakpoints}\n\n## Headings\n\n${details.headings.map((h) => `- ${h}`).join("\n") || "- No headings detected"}\n\n## Visible content sample\n\n${details.bodyText || "(No page text found)"}\n\n---\nGenerated locally with PageLens. Counts are observations of the current rendered page; this is not the site's original source design file.\n`;
   }
-  function designPrompt(inputs = state.promptInputs) {
-    const d = pageDetails();
+  function designPrompt(inputs = state.promptInputs, details = pageDetails()) {
+    const d = details;
     const regions = d.regions.map((item, index) => `  ${index + 1}. ${item.tag}${item.heading ? ` · ${item.heading}` : ""}\n     Position/size: ${item.position} · ${item.size}\n     Layout: ${item.layout}; gap ${item.gap}; padding ${item.padding}\n     Surface: ${item.background}; corner radius ${item.radius}\n     Visible content: ${item.text || "(no visible text)"}`).join("\n") || "  No major semantic page regions detected.";
     const colors = d.colors.slice(0, 16).map((item) => `- ${item.color} · ${item.count} observed uses`).join("\n") || "- No reliable colors detected.";
     const fonts = d.fonts.slice(0, 18).map((item) => `- ${item.fontFamily} · ${item.fontSize} · ${item.fontStyle} ${item.fontWeight} · line height ${item.lineHeight} · letter spacing ${item.letterSpacing} · ${item.textTransform} · ${item.textAlign} · sample: “${item.sample}”`).join("\n") || "- No text styles detected.";
@@ -852,6 +852,13 @@
   }
   async function makeStaticClone(assetOptions = { assets: true, fonts: true, media: true }, previewOnly = false, downloadMode = "zip") {
     state.clonePackageReady = false;
+    const captureTitle = document.title || "Page";
+    const captureUrl = location.href;
+    const captureTime = new Date().toISOString();
+    const captureViewport = { width: innerWidth, height: innerHeight };
+    const captureDocument = { width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight };
+    const captureDetails = pageDetails();
+    state.clonePreviewViewport = captureViewport;
     const includeOptions = typeof assetOptions === "boolean"
       ? { assets: assetOptions, fonts: assetOptions, media: assetOptions }
       : { assets: true, fonts: true, media: true, ...(assetOptions || {}) };
@@ -880,28 +887,55 @@
     });
     const cssProps = ["display", "position", "top", "right", "bottom", "left", "z-index", "box-sizing", "width", "min-width", "max-width", "height", "min-height", "max-height", "aspect-ratio", "margin", "padding", "border", "border-radius", "border-collapse", "border-spacing", "background", "background-repeat", "background-size", "background-position", "background-clip", "background-origin", "background-blend-mode", "color", "font-family", "font-size", "font-style", "font-weight", "font-variant", "line-height", "letter-spacing", "word-spacing", "text-align", "text-decoration", "text-transform", "text-shadow", "text-overflow", "white-space", "word-break", "overflow-wrap", "vertical-align", "list-style", "overflow", "object-fit", "object-position", "flex", "flex-basis", "flex-grow", "flex-shrink", "grid-template-columns", "grid-template-rows", "grid-auto-flow", "gap", "align-items", "align-content", "align-self", "justify-content", "justify-items", "justify-self", "opacity", "transform", "transform-origin", "visibility", "filter", "clip-path", "mask", "mix-blend-mode", "box-shadow", "contain", "cursor", "pointer-events", "transition", "animation-name", "animation-duration", "animation-delay", "animation-timing-function"];
     const pseudoRules = [];
+    const measuredRules = [];
+    const measuredStyleCache = new Map();
+    const markerNamespace = `pl-${Math.random().toString(36).slice(2, 10)}`;
+    const measuredStyleLimit = 2000000;
+    let measuredStyleChars = 0;
+    let measuredStylesTruncated = false;
+    let pseudoElementsFound = 0;
+    let pseudoRulesTruncated = false;
     const pseudoProps = ["content", "display", "position", "inset", "width", "height", "margin", "padding", "border", "border-radius", "background", "background-image", "background-repeat", "background-size", "background-position", "color", "font-family", "font-size", "font-style", "font-weight", "line-height", "letter-spacing", "white-space", "text-align", "text-shadow", "box-shadow", "transform", "opacity", "filter", "mask", "z-index"];
     sourceNodes.slice(0, styleElementLimit).forEach((source, index) => {
       const target = cloneNodes[index];
       if (!target || source === host) return;
       const cs = getComputedStyle(source);
-      const values = cssProps.map((prop) => `${prop}:${cs.getPropertyValue(prop)}`).join(";");
-      target.setAttribute("style", `${target.getAttribute("style") || ""};${values}`);
-      computedStylesApplied++;
-      if (pseudoRules.length < 2400) {
-        for (const pseudo of ["::before", "::after"]) {
-          let pseudoStyle;
-          try { pseudoStyle = getComputedStyle(source, pseudo); } catch (_) { continue; }
-          const content = pseudoStyle.content;
-          const background = pseudoStyle.backgroundImage;
-          const hasContent = content && content !== "none" && content !== "normal";
-          if (!hasContent && background === "none" && pseudoStyle.maskImage === "none" && pseudoStyle.borderTopWidth === "0px") continue;
-          const marker = `pagelens-snapshot-${index}`;
-          target.setAttribute("data-pagelens-snapshot", marker);
-          const declarations = pseudoProps.map((prop) => `${prop}:${pseudoStyle.getPropertyValue(prop)}!important`).join(";");
-          pseudoRules.push(`[data-pagelens-snapshot="${marker}"]${pseudo}{${declarations}}`);
-          if (pseudoRules.length >= 2400) break;
-        }
+      const declarations = cssProps.map((prop) => {
+        const value = cs.getPropertyValue(prop).trim();
+        return value ? `${prop}:${value}` : "";
+      }).filter(Boolean).join(";");
+      let styleMarker = measuredStyleCache.get(declarations);
+      if (!styleMarker && declarations) {
+        const marker = `${markerNamespace}-m${measuredStyleCache.size + 1}`;
+        const rule = `:where([data-pagelens-measured="${marker}"]){${declarations}}`;
+        if (measuredStyleChars + rule.length <= measuredStyleLimit) {
+          measuredStyleCache.set(declarations, marker);
+          measuredRules.push(rule);
+          measuredStyleChars += rule.length;
+          styleMarker = marker;
+        } else measuredStylesTruncated = true;
+      }
+      if (styleMarker) { target.setAttribute("data-pagelens-measured", styleMarker); computedStylesApplied++; }
+      for (const pseudo of ["::before", "::after"]) {
+        let pseudoStyle;
+        try { pseudoStyle = getComputedStyle(source, pseudo); } catch (_) { continue; }
+        const content = pseudoStyle.content;
+        const background = pseudoStyle.backgroundImage;
+        const hasContent = content && content !== "none" && content !== "normal";
+        const hasBorder = ["borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth"].some((side) => Number.parseFloat(pseudoStyle[side]) > 0);
+        if (!hasContent && background === "none" && pseudoStyle.maskImage === "none" && !hasBorder) continue;
+        pseudoElementsFound++;
+        const marker = `${markerNamespace}-p${index}`;
+        target.setAttribute("data-pagelens-snapshot", marker);
+        const pseudoDeclarations = pseudoProps.map((prop) => {
+          const value = pseudoStyle.getPropertyValue(prop).trim();
+          return value ? `${prop}:${value}` : "";
+        }).filter(Boolean).join(";");
+        const rule = `:where([data-pagelens-snapshot="${marker}"])${pseudo}{${pseudoDeclarations}}`;
+        if (pseudoRules.length < 2400 && measuredStyleChars + rule.length <= measuredStyleLimit) {
+          pseudoRules.push(rule);
+          measuredStyleChars += rule.length;
+        } else pseudoRulesTruncated = true;
       }
     });
     sourceNodes.slice(0, styleElementLimit).forEach((source, index) => {
@@ -910,6 +944,7 @@
       if (!target || !lazyBackground || !/^(?:https?:|\/|\.\.?\/|\/\/)|\.(?:avif|bmp|gif|jpe?g|png|svg|webp)(?:[?#]|$)/i.test(lazyBackground.trim())) return;
       try { target.style.setProperty("background-image", `url("${new URL(lazyBackground, source.baseURI).href.replace(/["\\\n\r]/g, "\\$&")}")`, "important"); } catch (_) {}
     });
+    clone.querySelectorAll('input[type="hidden"],input[type="password"]').forEach((el) => el.remove());
     clone.querySelectorAll("script,iframe,object,embed,noscript,base,link,style,meta[http-equiv]").forEach((el) => el.remove());
     clone.querySelectorAll("*").forEach((el) => {
       [...el.attributes].forEach((attr) => {
@@ -924,6 +959,8 @@
       });
       if (el.tagName === "INPUT") el.removeAttribute("value");
       if (el.tagName === "TEXTAREA") el.textContent = "";
+      if (el.isContentEditable) { el.textContent = ""; el.removeAttribute("contenteditable"); }
+      if (["VIDEO", "AUDIO"].includes(el.tagName)) el.removeAttribute("autoplay");
       if (el.tagName === "FORM") { el.removeAttribute("action"); el.removeAttribute("method"); }
       if (el.tagName === "BUTTON" && el.closest("form")) el.type = "button";
     });
@@ -932,13 +969,10 @@
     stylesheet.href = "styles.css";
     clone.querySelector("head")?.appendChild(stylesheet);
     let html = `<!doctype html>\n${clone.outerHTML}`;
-    let styles = collectPageStyles();
-    let pseudoRulesAdded = 0;
-    for (const rule of pseudoRules) {
-      if (styles.length + rule.length + 1 > 1000000) break;
-      styles += `\n${rule}`;
-      pseudoRulesAdded++;
-    }
+    const collectedStyles = collectPageStyles();
+    const importedStyles = collectedStyles.match(/@import\s+(?:url\([^;]*?\)|[^;]+);/gi) || [];
+    const sourceStyles = collectedStyles.replace(/@import\s+(?:url\([^;]*?\)|[^;]+);/gi, "");
+    let styles = [...importedStyles, ...measuredRules, ...pseudoRules, sourceStyles].filter(Boolean).join("\n");
     const previewHtml = html.replace(/<link rel="stylesheet" href="styles\.css">/i, () => inlineCssMarkup(styles || "/* No accessible stylesheet rules were found. */"));
     const allFoundAssets = scanAssets().filter((item) => /^https?:/i.test(item.url));
     const foundAssets = allFoundAssets.slice(0, 2500);
@@ -969,18 +1003,18 @@
     const packaged = [];
     const assetPaths = new Map();
     let assetBytes = 0;
-    const assetByteLimit = 3000000;
-    const totalAssetByteLimit = 20000000;
+    const assetByteLimit = 16000000;
+    const totalAssetByteLimit = downloadMode === "html" ? 20000000 : 64000000;
     const fetchCloneAsset = async ({ item, reportIndex }, index) => {
       let timeout;
       try {
         const controller = new AbortController();
-        timeout = setTimeout(() => controller.abort(), 7000);
+        timeout = setTimeout(() => controller.abort(), 20000);
         const response = await fetch(item.url, { mode: "cors", credentials: "omit", signal: controller.signal });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const type = (response.headers.get("content-type") || "").split(";")[0].toLowerCase();
         if (type && !/^(image\/|font\/|audio\/|video\/|model\/|application\/(?:font|vnd\.ms-fontobject|octet-stream|json|vnd\.apple\.mpegurl|dash\+xml))/.test(type)) throw new Error("Unsupported asset file type");
-        if (Number(response.headers.get("content-length") || 0) > assetByteLimit) throw new Error("Asset is larger than the 3 MB per-file ZIP limit");
+        if (Number(response.headers.get("content-length") || 0) > assetByteLimit) throw new Error("Asset is larger than the 16 MB per-file limit");
         const reader = response.body?.getReader();
         const chunks = []; let byteCount = 0;
         if (reader) {
@@ -988,7 +1022,7 @@
             const part = await reader.read();
             if (part.done) break;
             byteCount += part.value.length;
-            if (byteCount > assetByteLimit) { await reader.cancel(); throw new Error("Asset is larger than the 3 MB per-file ZIP limit"); }
+            if (byteCount > assetByteLimit) { await reader.cancel(); throw new Error("Asset is larger than the 16 MB per-file limit"); }
             chunks.push(part.value);
           }
         } else {
@@ -1005,7 +1039,7 @@
         const extensionMime = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".avif": "image/avif", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".woff": "font/woff", ".woff2": "font/woff2", ".ttf": "font/ttf", ".otf": "font/otf", ".eot": "application/vnd.ms-fontobject", ".mp3": "audio/mpeg", ".mp4": "video/mp4", ".webm": "video/webm", ".ogg": item.type === "Video" ? "video/ogg" : "audio/ogg", ".m3u8": "application/vnd.apple.mpegurl", ".mpd": "application/dash+xml", ".gltf": "model/gltf+json", ".glb": "model/gltf-binary", ".riv": "application/octet-stream", ".lottie": "application/octet-stream" }[ext];
         return { item, reportIndex, packagePath, bytes, type, contentType: type && type !== "application/octet-stream" ? type : extensionMime || type || "application/octet-stream" };
       } catch (error) {
-        return { item, reportIndex, reason: error?.name === "AbortError" ? "Timed out after 7 seconds." : String(error?.message || "The source host did not allow access.").slice(0, 180) };
+        return { item, reportIndex, reason: error?.name === "AbortError" ? "Timed out after 20 seconds." : String(error?.message || "The source host did not allow access.").slice(0, 180) };
       } finally {
         clearTimeout(timeout);
       }
@@ -1018,7 +1052,7 @@
         if (result.reason) {
           Object.assign(state.cloneAssetReport.items[result.reportIndex], { status: "failed", reason: result.reason });
         } else if (assetBytes + result.bytes.length > totalAssetByteLimit) {
-          Object.assign(state.cloneAssetReport.items[result.reportIndex], { status: "limit", reason: "The export reached its 20 MB combined asset limit." });
+          Object.assign(state.cloneAssetReport.items[result.reportIndex], { status: "limit", reason: `The export reached its ${Math.round(totalAssetByteLimit / 1000000)} MB combined asset limit.` });
         } else {
           const replacement = downloadMode === "html" ? `data:${result.contentType};base64,${bytesToBase64(result.bytes)}` : result.packagePath;
           assetPaths.set(result.item.url, replacement);
@@ -1043,26 +1077,30 @@
       }
     }
     state.cloneAssetReport.checked = !previewOnly;
-    state.clonePreviewCss = styles || "/* No accessible stylesheet rules were found. Computed styles are saved inline in the HTML. */\n";
+    state.clonePreviewCss = styles || "/* No accessible stylesheet rules or measured fallback styles were found. */\n";
     state.clonePreviewHtml = previewHtml;
     const assets = state.cloneAssetReport.items.map(({ type, category, alt, url, status, reason, packagePath, bytes, contentType }) => ({ type, category, alt, url, included: status === "included", status, ...(reason ? { reason } : {}), ...(packagePath ? { packagePath, bytes, contentType } : {}) }));
     const selectedCategories = Object.entries(includeOptions).filter(([, enabled]) => enabled).map(([key]) => categoryNames[key]).join(", ") || "none";
     const snapshot = {
-      title: document.title,
-      sourceUrl: location.href,
-      capturedAt: new Date().toISOString(),
-      viewport: { width: innerWidth, height: innerHeight },
-      document: { width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight, elements: sourceNodes.length },
+      title: captureTitle,
+      sourceUrl: captureUrl,
+      capturedAt: captureTime,
+      viewport: captureViewport,
+      document: { ...captureDocument, elements: sourceNodes.length },
       extraction: {
         computedStylesApplied,
         computedStyleLimit: styleElementLimit,
-        computedStyleTruncated: sourceNodes.length > styleElementLimit,
-        pseudoElementsCaptured: pseudoRulesAdded,
+        computedStyleTruncated: sourceNodes.length > styleElementLimit || measuredStylesTruncated,
+        computedStyleFallbackCharacters: measuredStyleChars,
+        computedStyleFallbackCharacterLimit: measuredStyleLimit,
+        measuredStyleRuleCount: measuredRules.length,
+        pseudoElementsCaptured: pseudoRules.length,
         pseudoElementRuleLimit: 2400,
-        pseudoElementsTruncated: pseudoRulesAdded < pseudoRules.length,
+        pseudoElementsDetected: pseudoElementsFound,
+        pseudoElementsTruncated: pseudoRulesTruncated || pseudoRules.length < pseudoElementsFound,
         stylesheets: state.cloneStylesheetReport,
         cssBytes: new TextEncoder().encode(styles).length,
-        cssCharacterLimit: 1000000,
+        sourceCssCharacterLimit: 1000000,
         cssRuleLimitPerStylesheet: 3000
       },
       assets: {
@@ -1079,12 +1117,14 @@
       limitations: [
         "This is the current rendered page state, not the original site source project.",
         "Page scripts and embedded frames are removed; interactive behavior and server features are not copied.",
+        "Hidden/password input fields and values entered into forms or editable regions are removed; media autoplay is disabled.",
+        "Canvas drawings and content inside closed or open shadow roots are not reconstructed.",
         "Cross-origin stylesheet access and asset downloads depend on browser and source-server permissions.",
-        ...(sourceNodes.length > styleElementLimit ? [`Computed styles were inlined for the first ${styleElementLimit} elements only.`] : []),
-        ...(pseudoRulesAdded < pseudoRules.length ? [`Pseudo-element rules were captured for ${pseudoRulesAdded} of ${pseudoRules.length} detected generated elements because of the stylesheet size limit.`] : []),
+        ...(sourceNodes.length > styleElementLimit || measuredStylesTruncated ? [`Measured style fallbacks were captured for ${computedStylesApplied} elements; the source CSS rules remain available where readable.`] : []),
+        ...(pseudoRulesTruncated || pseudoRules.length < pseudoElementsFound ? [`Pseudo-element fallback styles were captured for ${pseudoRules.length} of ${pseudoElementsFound} detected generated elements.`] : []),
         ...(state.cloneAssetReport.unlisted ? [`Only the first ${foundAssets.length} discovered external assets are listed.`] : []),
         ...(checkedCandidates.length < fetchCandidates.length ? [`Only the first ${checkedCandidates.length} selected assets were checked for this ZIP.`] : []),
-        ...(assetBytes >= totalAssetByteLimit ? ["The ZIP reached its 20 MB combined asset limit."] : [])
+        ...(assetBytes >= totalAssetByteLimit ? [`The export reached its ${Math.round(totalAssetByteLimit / 1000000)} MB combined asset limit.`] : [])
       ]
     };
     const rebuildPrompt = [
@@ -1094,13 +1134,13 @@
       "",
       "## Files in this package",
       "- index.html is the sanitized DOM captured from the rendered page.",
-      "- styles.css contains readable stylesheet rules and captured pseudo-element styles. Computed styles are also inlined on up to " + styleElementLimit + " elements.",
+      "- styles.css starts with low-specificity measured fallbacks for up to " + styleElementLimit + " elements and captured pseudo-elements, followed by readable source rules. Source rules can preserve responsive and hover states.",
       "- assets/ contains selected remote images, fonts, media, animation, and 3D files that PageLens could fetch.",
       "- assets.json maps listed source URLs to included files and explains unavailable or skipped assets.",
       "- snapshot.json records the capture viewport, document size, element/style counts, stylesheet access, asset totals, and extraction limits.",
       "",
       "## Rebuild requirements",
-      "1. Recreate the page at " + innerWidth + " × " + innerHeight + " first. Match section order and dimensions, layout, spacing, typography, colors, borders, shadows, image crops, and visible states from the provided files.",
+      "1. Recreate the page at " + captureViewport.width + " × " + captureViewport.height + " first. Match section order and dimensions, layout, spacing, typography, colors, borders, shadows, image crops, and visible states from the provided files.",
       "2. Resolve local asset paths using assets.json. Keep unavailable files linked or replace them with clearly identified placeholders. Do not silently omit an image or font.",
       "3. Preserve reference branding and wording only when the project owner has permission to use them. Otherwise, substitute licensed or original material while keeping its size, role, and visual weight.",
       "4. The snapshot does not include scripts, backend code, embedded frames, or the original application source. Recreate an interaction only when its intent is clear from the visible controls, and state assumptions.",
@@ -1109,9 +1149,9 @@
       "",
       "## Measured design brief",
       "",
-      designPrompt()
+      designPrompt(state.promptInputs, captureDetails)
     ].join(String.fromCharCode(10));
-    const readme = `# ${document.title || "PageLens UI snapshot"}\n\nThis ZIP contains a local snapshot of the rendered page UI.\n\n- Open index.html in a browser to view the snapshot.\n- styles.css contains readable page rules and captured pseudo-element styles. Key computed styles are also saved inline in the HTML.\n- PROMPT.md gives a detailed rebuild brief grounded in the captured HTML, CSS, assets, and snapshot report.\n- snapshot.json records the capture viewport, element and stylesheet counts, extraction limits, asset totals, and known limitations.\n- assets.json records each listed external image, font, media, animation, or 3D URL, its category, whether it was copied, and why it could not be included. It lists up to ${foundAssets.length} URLs; ${state.cloneAssetReport.unlisted} more URLs were outside that listing limit.\n- Selected categories: ${selectedCategories}. PageLens checked up to ${checkedCandidates.length} selected assets and copied ${assetPaths.size} into assets/.\n- Assets excluded by your choices remain linked to their original URLs. Other files may also remain linked if their source blocks access or they exceed size limits.\n\nThis is a rendered UI snapshot, not the website's original source project. Scripts and embedded frames are removed for safety, so app behavior, server code, and backend features are not included. Check snapshot.json and assets.json before using the export.\n\nSource page: ${location.href}\nCaptured viewport: ${innerWidth} × ${innerHeight}\n`;
+    const readme = `# ${captureTitle}\n\nThis ZIP contains a local snapshot of the rendered page UI.\n\n- Open index.html in a browser to view the snapshot.\n- styles.css contains low-specificity measured style fallbacks followed by accessible source rules and captured pseudo-element styles. The source rules keep responsive and hover styles active when they are readable.\n- PROMPT.md gives a detailed rebuild brief grounded in the captured HTML, CSS, assets, and snapshot report.\n- snapshot.json records the capture viewport, element and stylesheet counts, extraction limits, asset totals, and known limitations.\n- assets.json records each listed external image, font, media, animation, or 3D URL, its category, whether it was copied, and why it could not be included. It lists up to ${foundAssets.length} URLs; ${state.cloneAssetReport.unlisted} more URLs were outside that listing limit.\n- Selected categories: ${selectedCategories}. PageLens checked up to ${checkedCandidates.length} selected assets and copied ${assetPaths.size} into assets/.\n- Assets excluded by your choices remain linked to their original URLs. Other files may also remain linked if their source blocks access or they exceed size limits.\n\nThis is a rendered UI snapshot, not the website's original source project. Scripts and embedded frames are removed for safety, so app behavior, server code, and backend features are not included. Check snapshot.json and assets.json before using the export.\n\nSource page: ${captureUrl}\nCaptured viewport: ${captureViewport.width} × ${captureViewport.height}\n`;
     const zipFiles = [
       { name: "index.html", content: html, mime: "text/html", isText: true },
       { name: "styles.css", content: state.clonePreviewCss, mime: "text/css", isText: true },
@@ -1125,7 +1165,7 @@
       })
     ];
     if (!previewOnly && downloadMode === "html") {
-      const fileName = `${safeFilename(document.title || "page")}.html`;
+      const fileName = `${safeFilename(captureTitle)}.html`;
       const content = html.replace(/<link rel="stylesheet" href="styles\.css">/i, () => inlineCssMarkup(styles));
       state.cloneZipFiles = [];
       state.cloneSelectedFile = "index.html";
@@ -1133,7 +1173,7 @@
       downloadText(content, fileName, "text/html");
       render();
       const failedAssets = state.cloneAssetReport.items.filter((item) => item.status === "failed").length;
-      setStatus(`${assetPaths.size} assets embedded in the standalone HTML${failedAssets ? ` · ${failedAssets} unavailable and left linked to their source` : ""}${sourceNodes.length > styleElementLimit ? ` · computed styles captured for the first ${styleElementLimit.toLocaleString()} elements` : ""}.`);
+      setStatus(`${assetPaths.size} assets embedded in the standalone HTML${failedAssets ? ` · ${failedAssets} unavailable and left linked to their source` : ""}${sourceNodes.length > styleElementLimit || measuredStylesTruncated ? ` · measured style fallbacks were limited; readable page CSS is retained` : ""}.`);
       return;
     }
     state.cloneZipFiles = zipFiles;
@@ -1146,13 +1186,13 @@
       return;
     }
     const zip = makeZip(zipFiles);
-    downloadBlob(zip, `${safeFilename(document.title || "page")}-ui.zip`);
+    downloadBlob(zip, `${safeFilename(captureTitle)}-ui.zip`);
     render();
     const failed = state.cloneAssetReport.items.filter((item) => item.status === "failed").length;
     const notRequested = state.cloneAssetReport.items.filter((item) => item.status === "not-requested").length + state.cloneAssetReport.unlistedNotRequested;
     const unchecked = state.cloneAssetReport.items.filter((item) => item.status === "skipped").length + state.cloneAssetReport.unlistedRequested;
     const sizeLimited = state.cloneAssetReport.items.filter((item) => item.status === "limit").length;
-    setStatus(`ZIP ready · ${assetPaths.size} assets included${failed ? ` · ${failed} unavailable` : ""}${sizeLimited ? ` · ${sizeLimited} hit the ZIP size limit` : ""}${notRequested ? ` · ${notRequested} not requested` : ""}${unchecked ? ` · ${unchecked} not checked` : ""}${sourceNodes.length > styleElementLimit ? ` · computed styles captured for the first ${styleElementLimit.toLocaleString()} elements` : ""}. Open Asset results for details.`);
+    setStatus(`ZIP ready · ${assetPaths.size} assets included${failed ? ` · ${failed} unavailable` : ""}${sizeLimited ? ` · ${sizeLimited} hit the ZIP size limit` : ""}${notRequested ? ` · ${notRequested} not requested` : ""}${unchecked ? ` · ${unchecked} not checked` : ""}${sourceNodes.length > styleElementLimit || measuredStylesTruncated ? ` · measured style fallbacks were limited; readable page CSS is retained` : ""}. Open Asset results for details.`);
   }
   function collectPageStyles() {
     const chunks = [];
@@ -1160,6 +1200,24 @@
     let readableSheets = 0;
     let inaccessibleSheets = 0;
     let rulesCollected = 0;
+    const serializeRules = (rules, base, depth = 0) => Array.from(rules || []).map((rule) => {
+      const isImport = rule.type === 3 || rule.constructor?.name === "CSSImportRule";
+      if (isImport && rule.styleSheet && depth < 4) {
+        try {
+          let nested = serializeRules(rule.styleSheet.cssRules, rule.styleSheet.href || base, depth + 1);
+          if (nested.trim()) {
+            const media = rule.media?.mediaText?.trim();
+            const supports = rule.supportsText?.trim();
+            const layer = rule.layerName;
+            if (media && media !== "all") nested = `@media ${media}{${nested}}`;
+            if (supports) nested = `@supports ${supports}{${nested}}`;
+            if (layer !== undefined && layer !== null) nested = layer ? `@layer ${layer}{${nested}}` : `@layer{${nested}}`;
+            return nested;
+          }
+        } catch (_) {}
+      }
+      return rebaseCssUrls(rule.cssText, base);
+    }).join("\n");
     for (const sheet of Array.from(document.styleSheets)) {
       if (totalChars >= 1000000) break;
       try {
@@ -1168,7 +1226,7 @@
         const rules = allRules.slice(0, 3000);
         rulesCollected += rules.length;
         const base = sheet.href || document.baseURI;
-        const css = rules.map((rule) => rebaseCssUrls(rule.cssText, base)).join("\n");
+        const css = serializeRules(rules, base);
         if (!css.trim()) continue;
         const source = (sheet.href || "inline stylesheet").replace(/[\r\n*]/g, " ");
         const chunk = `/* Source: ${source} */\n${css}`.slice(0, 1000000 - totalChars);
@@ -1176,7 +1234,7 @@
         totalChars += chunk.length;
       } catch (_) {
         inaccessibleSheets++;
-        // Cross-origin stylesheets can block CSSOM access. The HTML still has computed styles inline.
+        // Cross-origin stylesheets can block CSSOM access; measured style fallbacks cover readable properties.
       }
     }
     state.cloneStylesheetReport = { total: document.styleSheets.length, readable: readableSheets, inaccessible: inaccessibleSheets, notVisited: Math.max(0, document.styleSheets.length - readableSheets - inaccessibleSheets), rulesCollected };
@@ -1634,7 +1692,7 @@
     const pages = {
       home: `<div class="welcome"><h1>See the details behind a page.</h1><p>Choose a tool, then work with the page open behind this panel.</p><div class="card"><h2>Quick start</h2><div class="feature">1. Pick an element to inspect its structure and styles.</div><div class="feature">2. Collect colors, type, and assets as references.</div><div class="feature">3. Try local edits or capture the visible page.</div></div><div class="hint">PageLens reads the page currently open in this tab. Edits are temporary and disappear when you reload.</div><h2>Selected element</h2>${selected || `<div class="muted">Nothing selected yet.</div>`}</div>`,
       pick: `<h1>Pick element</h1><p>Select a component to preview its rendered appearance, then inspect or save its HTML and CSS.</p>${button("Pick on page", "pick", true)}${selected || ""}${info ? `<h2>Component preview</h2><iframe id="pick-preview-frame" title="Selected element preview" sandbox="" style="width:100%;height:220px;border:1px solid #3a3c49;border-radius:10px;background:white"></iframe><h2>HTML</h2><textarea class="code" readonly>${esc(info.el.outerHTML.slice(0, 12000))}</textarea><div class="row">${button("Copy HTML", "copy-html")}${button("Save HTML", "save-html")}${button("Copy CSS", "copy-css")}${button("Save CSS", "save-css")}</div><h2>Computed styles</h2><textarea class="code" readonly>${esc(computedFor(info.el))}</textarea>` : ""}<div class="status"></div>`,
-      clone: `<h1>Clone page</h1><p>Preview the rendered snapshot, download one styled HTML file, or browse the full ZIP contents.</p><div class="card">${kv("Source", location.hostname)}${kv("Page title", document.title)}${kv("ZIP contents", "index.html · styles.css · assets.json · snapshot.json · PROMPT.md · README.md · selected assets/")}</div><div class="muted" style="margin:10px 0 6px">Choose assets to include in either export</div><div class="row"><label class="check-row"><input id="clone-include-assets" type="checkbox" ${state.preferences.cloneIncludes.assets ? "checked" : ""}> Images &amp; assets</label><label class="check-row"><input id="clone-include-fonts" type="checkbox" ${state.preferences.cloneIncludes.fonts ? "checked" : ""}> Fonts</label><label class="check-row"><input id="clone-include-media" type="checkbox" ${state.preferences.cloneIncludes.media ? "checked" : ""}> Media (video &amp; audio)</label></div><div class="hint" style="margin-top:10px">Choices are saved on this browser. Standalone HTML embeds assets PageLens can fetch; other files stay linked to their source. The ZIP includes a capture report and rebuild brief. Scripts and embedded frames are removed, so this is a rendered snapshot rather than the original source project.</div><div class="row" style="margin-top:12px">${button("Preview snapshot", "preview-clone")}${button("Download HTML", "clone-html")}${button("Download UI ZIP", "clone", true)}</div>${state.clonePreviewHtml ? `<h2>Snapshot preview</h2><iframe id="clone-preview-frame" title="Page snapshot preview" sandbox="" style="width:100%;height:360px;border:1px solid #3a3c49;border-radius:10px;background:white"></iframe>` : ""}${cloneFileMarkup()}${cloneAssetReportMarkup()}<div class="status"></div>`,
+      clone: `<h1>Clone page</h1><p>Preview the rendered snapshot, download one styled HTML file, or browse the full ZIP contents.</p><div class="card">${kv("Source", location.hostname)}${kv("Page title", document.title)}${kv("ZIP contents", "index.html · styles.css · assets.json · snapshot.json · PROMPT.md · README.md · selected assets/")}</div><div class="muted" style="margin:10px 0 6px">Choose assets to include in either export</div><div class="row"><label class="check-row"><input id="clone-include-assets" type="checkbox" ${state.preferences.cloneIncludes.assets ? "checked" : ""}> Images &amp; assets</label><label class="check-row"><input id="clone-include-fonts" type="checkbox" ${state.preferences.cloneIncludes.fonts ? "checked" : ""}> Fonts</label><label class="check-row"><input id="clone-include-media" type="checkbox" ${state.preferences.cloneIncludes.media ? "checked" : ""}> Media (video, audio &amp; playlists)</label></div><div class="hint" style="margin-top:10px">Choices are saved on this browser. Standalone HTML embeds assets PageLens can fetch; other files stay linked to their source. The ZIP includes a capture report and rebuild brief. Scripts and embedded frames are removed, so this is a rendered snapshot rather than the original source project.</div><div class="row" style="margin-top:12px">${button("Preview snapshot", "preview-clone")}${button("Download HTML", "clone-html")}${button("Download UI ZIP", "clone", true)}</div>${state.clonePreviewHtml ? `<h2>Snapshot preview</h2><div id="clone-preview-stage" style="position:relative;width:100%;height:360px;overflow:hidden;border:1px solid #3a3c49;border-radius:10px;background:white"><iframe id="clone-preview-frame" title="Page snapshot preview" sandbox="" style="position:absolute;left:0;top:0;transform-origin:top left;border:0;background:white"></iframe></div>` : ""}${cloneFileMarkup()}${cloneAssetReportMarkup()}<div class="status"></div>`,
       "design-md": `<h1>Design MD</h1><p>Review a visual reference of this page, then save its palette, typography, spacing, component styles, and responsive rules.</p><div class="card">${kv("Page", document.title)}${kv("URL", location.href)}${kv("Viewport", `${innerWidth} × ${innerHeight}`)}<h2>Color palette</h2><div class="row">${colorList(designDetails.colors.slice(0, 10))}</div><h2>Typography samples</h2>${fontList(designDetails.fonts.slice(0, 6))}<h2>Spacing tokens</h2>${designDetails.spacing.slice(0, 10).map((item) => `<div class="row asset">${kv(item.value, `${item.count} uses`)}</div>`).join("") || `<div class="muted">No spacing tokens found.</div>`}<h2>Component styles</h2>${designDetails.components.map((group) => `<div class="asset"><b>${esc(group.label)} · ${group.count} visible</b>${group.sample.map((sample) => `<div class="muted" style="margin-top:5px">${esc(sample.selector)}${sample.text ? ` · ${esc(sample.text)}` : ""}</div><pre class="code">${esc(sample.css.join("\n"))}</pre>`).join("")}</div>`).join("") || `<div class="muted">No component samples found.</div>`}<h2>Responsive rules</h2>${designDetails.mediaQueries.map((query) => `<div class="muted">${esc(query)}</div>`).join("") || `<div class="muted">No readable responsive rules found.</div>`}</div><div class="row">${button("Download Design MD", "design-md", true)}${button("Copy Markdown", "copy-md")}</div><div class="status"></div>`,
       prompt: `<h1>Detailed design prompt</h1><p>Build a page-specific brief from the live layout, visible content, type, colors, spacing, controls, and responsive rules. Review and edit it before copying.</p><div class="card"><label class="muted" for="prompt-goal">Project goal</label><input id="prompt-goal" type="text" value="${esc(state.promptInputs.goal)}" placeholder="e.g., create a product landing page"><label class="muted" for="prompt-audience" style="display:block;margin-top:9px">Audience</label><input id="prompt-audience" type="text" value="${esc(state.promptInputs.audience)}" placeholder="e.g., first-time customers"><label class="muted" for="prompt-framework" style="display:block;margin-top:9px">Preferred stack</label><select id="prompt-framework"><option value="" ${!state.promptInputs.framework ? "selected" : ""}>Choose a suitable stack</option><option value="Plain HTML, CSS, and JavaScript" ${state.promptInputs.framework === "Plain HTML, CSS, and JavaScript" ? "selected" : ""}>Plain HTML, CSS &amp; JavaScript</option><option value="React" ${state.promptInputs.framework === "React" ? "selected" : ""}>React</option><option value="Next.js" ${state.promptInputs.framework === "Next.js" ? "selected" : ""}>Next.js</option><option value="Vue" ${state.promptInputs.framework === "Vue" ? "selected" : ""}>Vue</option><option value="Svelte" ${state.promptInputs.framework === "Svelte" ? "selected" : ""}>Svelte</option></select></div><div class="row">${button("Refresh page analysis", "refresh-prompt")}${button("Copy prompt", "copy-prompt", true)}${button("Download .txt", "download-prompt")}</div><textarea id="prompt-text" aria-label="Editable detailed design prompt" spellcheck="false" style="min-height:300px"></textarea><div class="hint">Page details are analyzed locally. Treat the generated brief as a draft; adjust the goal, audience, stack, or wording before using it.</div><div class="status"></div>`,
       assets: `<h1>Extract assets</h1><p>Find visible, hidden, social preview, CSS, and newly loaded page assets. Copy their URLs or bundle files the source host allows PageLens to fetch.</p><div class="row">${button("Rescan assets", "refresh-assets")}<select id="assets-filter" aria-label="Filter asset type"><option value="all">All types</option><option value="image">Images & backgrounds</option><option value="SVG">Inline SVG</option><option value="media">Video, audio & playlists</option><option value="Font">Fonts</option><option value="interactive">3D & animation</option></select><input id="asset-search" type="text" placeholder="Search name or URL" aria-label="Search assets"></div><div class="row" style="margin-top:8px">${button("Copy visible URLs", "copy-asset-urls")}${button("Download selected ZIP", "download-assets-zip", true)}${button("Download visible ZIP", "download-visible-assets")}</div><div class="muted" style="margin:6px 0">${state.selectedAssets.size} selected</div><div id="assets-list" class="stack">${assetsList(filteredAssets())}</div><div class="status"></div>`,
@@ -1695,7 +1753,17 @@
     }
     if (state.tool === "clone" && state.clonePreviewHtml) {
       const frame = main.querySelector("#clone-preview-frame");
-      if (frame) frame.srcdoc = state.clonePreviewHtml;
+      const stage = main.querySelector("#clone-preview-stage");
+      if (frame && stage) {
+        const width = Math.max(1, state.clonePreviewViewport.width || innerWidth);
+        const height = Math.max(1, state.clonePreviewViewport.height || innerHeight);
+        const scale = Math.min(1, Math.max(1, stage.clientWidth) / width, 480 / height);
+        stage.style.height = `${Math.max(120, Math.round(height * scale))}px`;
+        frame.style.width = `${width}px`;
+        frame.style.height = `${height}px`;
+        frame.style.transform = `scale(${scale})`;
+        frame.srcdoc = state.clonePreviewHtml;
+      }
     }
     if (state.tool === "pick" && info) {
       const frame = main.querySelector("#pick-preview-frame");
