@@ -858,6 +858,8 @@
     const captureViewport = { width: innerWidth, height: innerHeight };
     const captureDocument = { width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight };
     const captureDetails = pageDetails();
+    const sourceCssCharacterLimit = 4000000;
+    const cssRuleLimitPerStylesheet = 10000;
     state.clonePreviewViewport = captureViewport;
     const includeOptions = typeof assetOptions === "boolean"
       ? { assets: assetOptions, fonts: assetOptions, media: assetOptions }
@@ -972,7 +974,7 @@
     stylesheet.href = "styles.css";
     clone.querySelector("head")?.appendChild(stylesheet);
     let html = `<!doctype html>\n${clone.outerHTML}`;
-    const collectedStyles = collectPageStyles();
+    const collectedStyles = collectPageStyles(sourceCssCharacterLimit, cssRuleLimitPerStylesheet);
     const importedStyles = collectedStyles.match(/@import\s+(?:url\([^;]*?\)|[^;]+);/gi) || [];
     const sourceStyles = collectedStyles.replace(/@import\s+(?:url\([^;]*?\)|[^;]+);/gi, "");
     let styles = [...importedStyles, ...measuredRules, ...pseudoRules, sourceStyles].filter(Boolean).join("\n");
@@ -1110,8 +1112,8 @@
         pseudoElementsTruncated: pseudoRulesTruncated || pseudoRules.length < pseudoElementsFound,
         stylesheets: state.cloneStylesheetReport,
         cssBytes: new TextEncoder().encode(styles).length,
-        sourceCssCharacterLimit: 1000000,
-        cssRuleLimitPerStylesheet: 3000
+        sourceCssCharacterLimit,
+        cssRuleLimitPerStylesheet
       },
       assets: {
         discovered: state.cloneAssetReport.total,
@@ -1204,13 +1206,13 @@
     const sizeLimited = state.cloneAssetReport.items.filter((item) => item.status === "limit").length;
     setStatus(`ZIP ready · ${assetPaths.size} assets included${failed ? ` · ${failed} unavailable` : ""}${sizeLimited ? ` · ${sizeLimited} hit the ZIP size limit` : ""}${notRequested ? ` · ${notRequested} not requested` : ""}${unchecked ? ` · ${unchecked} not checked` : ""}${sourceNodes.length > styleElementLimit || measuredStylesTruncated ? ` · measured style fallbacks were limited; readable page CSS is retained` : ""}. Open Asset results for details.`);
   }
-  function collectPageStyles() {
+  function collectPageStyles(maxCharacters = 4000000, maxRulesPerStylesheet = 10000) {
     const chunks = [];
     let totalChars = 0;
     let readableSheets = 0;
     let inaccessibleSheets = 0;
     let rulesCollected = 0;
-    const serializeRules = (rules, base, depth = 0) => Array.from(rules || []).map((rule) => {
+    const serializeRules = (rules, base, depth = 0) => Array.from(rules || []).slice(0, maxRulesPerStylesheet).map((rule) => {
       const isImport = rule.type === 3 || rule.constructor?.name === "CSSImportRule";
       if (isImport && rule.styleSheet && depth < 4) {
         try {
@@ -1229,17 +1231,17 @@
       return rebaseCssUrls(rule.cssText, base);
     }).join("\n");
     for (const sheet of Array.from(document.styleSheets)) {
-      if (totalChars >= 1000000) break;
+      if (totalChars >= maxCharacters) break;
       try {
         const allRules = Array.from(sheet.cssRules || []);
         readableSheets++;
-        const rules = allRules.slice(0, 3000);
+        const rules = allRules.slice(0, maxRulesPerStylesheet);
         rulesCollected += rules.length;
         const base = sheet.href || document.baseURI;
         const css = serializeRules(rules, base);
         if (!css.trim()) continue;
         const source = (sheet.href || "inline stylesheet").replace(/[\r\n*]/g, " ");
-        const chunk = `/* Source: ${source} */\n${css}`.slice(0, 1000000 - totalChars);
+        const chunk = `/* Source: ${source} */\n${css}`.slice(0, maxCharacters - totalChars);
         chunks.push(chunk);
         totalChars += chunk.length;
       } catch (_) {
