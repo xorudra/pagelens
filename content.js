@@ -979,7 +979,7 @@
     const previewHtml = html.replace(/<link rel="stylesheet" href="styles\.css">/i, () => inlineCssMarkup(styles || "/* No accessible stylesheet rules were found. */"));
     const allFoundAssets = scanAssets().filter((item) => /^https?:/i.test(item.url));
     const foundAssets = allFoundAssets.slice(0, 2500);
-    const assetLimit = 100;
+    const assetLimit = foundAssets.length;
     const fetchCandidates = foundAssets.map((item, reportIndex) => ({ item, reportIndex })).filter(({ item }) => cloneAssetSelected(item.type, includeOptions));
     const checkedCandidates = fetchCandidates.slice(0, assetLimit);
     const checkedIndexes = new Set(checkedCandidates.map(({ reportIndex }) => reportIndex));
@@ -1049,6 +1049,12 @@
       }
     };
     for (let start = 0; start < checkedCandidates.length; start += 4) {
+      if (assetBytes >= totalAssetByteLimit) {
+        for (const { reportIndex } of checkedCandidates.slice(start)) {
+          Object.assign(state.cloneAssetReport.items[reportIndex], { status: "limit", reason: `The export reached its ${Math.round(totalAssetByteLimit / 1000000)} MB combined asset limit.` });
+        }
+        break;
+      }
       const batch = checkedCandidates.slice(start, start + 4);
       setStatus(`Checking selected assets · ${start + 1}–${start + batch.length} of ${checkedCandidates.length}…`);
       const results = await Promise.all(batch.map((candidate, offset) => fetchCloneAsset(candidate, start + offset)));
