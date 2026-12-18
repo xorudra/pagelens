@@ -886,10 +886,13 @@
       }
     });
     const cssProps = ["display", "position", "top", "right", "bottom", "left", "z-index", "box-sizing", "width", "min-width", "max-width", "height", "min-height", "max-height", "aspect-ratio", "margin", "padding", "border", "border-radius", "border-collapse", "border-spacing", "background", "background-repeat", "background-size", "background-position", "background-clip", "background-origin", "background-blend-mode", "color", "font-family", "font-size", "font-style", "font-weight", "font-variant", "line-height", "letter-spacing", "word-spacing", "text-align", "text-decoration", "text-transform", "text-shadow", "text-overflow", "white-space", "word-break", "overflow-wrap", "vertical-align", "list-style", "overflow", "object-fit", "object-position", "flex", "flex-basis", "flex-grow", "flex-shrink", "grid-template-columns", "grid-template-rows", "grid-auto-flow", "gap", "align-items", "align-content", "align-self", "justify-content", "justify-items", "justify-self", "opacity", "transform", "transform-origin", "visibility", "filter", "clip-path", "mask", "mix-blend-mode", "box-shadow", "contain", "cursor", "pointer-events", "transition", "animation-name", "animation-duration", "animation-delay", "animation-timing-function"];
+    cssProps.push("float", "clear", "order", "grid-template-areas", "grid-auto-columns", "grid-auto-rows", "grid-column", "grid-row", "grid-area", "row-gap", "column-gap", "place-content", "place-items", "place-self", "columns", "column-count", "column-rule", "column-width", "table-layout", "caption-side", "empty-cells", "outline", "outline-offset", "background-attachment", "background-color", "border-image", "appearance", "accent-color", "caret-color", "direction", "writing-mode", "text-indent", "text-align-last", "text-rendering", "text-decoration-color", "text-decoration-style", "text-decoration-thickness", "text-underline-offset", "hyphens", "line-break", "tab-size", "font-stretch", "font-kerning", "font-feature-settings", "font-variation-settings", "font-optical-sizing", "font-synthesis", "scroll-behavior", "scroll-snap-type", "scroll-snap-align", "scrollbar-color", "scrollbar-width", "backdrop-filter", "content-visibility", "isolation", "user-select");
     const pseudoRules = [];
     const measuredRules = [];
     const measuredStyleCache = new Map();
     const markerNamespace = `pl-${Math.random().toString(36).slice(2, 10)}`;
+    const measuredAttribute = `data-${markerNamespace}-measured`;
+    const pseudoAttribute = `data-${markerNamespace}-pseudo`;
     const measuredStyleLimit = 2000000;
     let measuredStyleChars = 0;
     let measuredStylesTruncated = false;
@@ -907,7 +910,7 @@
       let styleMarker = measuredStyleCache.get(declarations);
       if (!styleMarker && declarations) {
         const marker = `${markerNamespace}-m${measuredStyleCache.size + 1}`;
-        const rule = `:where([data-pagelens-measured="${marker}"]){${declarations}}`;
+        const rule = `:where([${measuredAttribute}="${marker}"]){${declarations}}`;
         if (measuredStyleChars + rule.length <= measuredStyleLimit) {
           measuredStyleCache.set(declarations, marker);
           measuredRules.push(rule);
@@ -915,7 +918,7 @@
           styleMarker = marker;
         } else measuredStylesTruncated = true;
       }
-      if (styleMarker) { target.setAttribute("data-pagelens-measured", styleMarker); computedStylesApplied++; }
+      if (styleMarker) { target.setAttribute(measuredAttribute, styleMarker); computedStylesApplied++; }
       for (const pseudo of ["::before", "::after"]) {
         let pseudoStyle;
         try { pseudoStyle = getComputedStyle(source, pseudo); } catch (_) { continue; }
@@ -926,12 +929,12 @@
         if (!hasContent && background === "none" && pseudoStyle.maskImage === "none" && !hasBorder) continue;
         pseudoElementsFound++;
         const marker = `${markerNamespace}-p${index}`;
-        target.setAttribute("data-pagelens-snapshot", marker);
+        target.setAttribute(pseudoAttribute, marker);
         const pseudoDeclarations = pseudoProps.map((prop) => {
           const value = pseudoStyle.getPropertyValue(prop).trim();
           return value ? `${prop}:${value}` : "";
         }).filter(Boolean).join(";");
-        const rule = `:where([data-pagelens-snapshot="${marker}"])${pseudo}{${pseudoDeclarations}}`;
+        const rule = `:where([${pseudoAttribute}="${marker}"])${pseudo}{${pseudoDeclarations}}`;
         if (pseudoRules.length < 2400 && measuredStyleChars + rule.length <= measuredStyleLimit) {
           pseudoRules.push(rule);
           measuredStyleChars += rule.length;
@@ -946,7 +949,7 @@
     });
     clone.querySelectorAll('input[type="hidden"],input[type="password"]').forEach((el) => el.remove());
     clone.querySelectorAll("script,iframe,object,embed,noscript,base,link,style,meta[http-equiv]").forEach((el) => el.remove());
-    clone.querySelectorAll("*").forEach((el) => {
+    [clone, ...clone.querySelectorAll("*")].forEach((el) => {
       [...el.attributes].forEach((attr) => {
         if (attr.name.toLowerCase().startsWith("on") || attr.name === "srcdoc") el.removeAttribute(attr.name);
       });
@@ -1028,6 +1031,7 @@
         } else {
           const part = new Uint8Array(await response.arrayBuffer()); byteCount = part.length; chunks.push(part);
         }
+        if (byteCount > assetByteLimit) throw new Error("Asset is larger than the 16 MB per-file limit");
         if (!byteCount) throw new Error("The source returned an empty file");
         const bytes = new Uint8Array(byteCount); let byteOffset = 0;
         for (const chunk of chunks) { bytes.set(chunk, byteOffset); byteOffset += chunk.length; }
