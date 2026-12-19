@@ -6,7 +6,7 @@ PageLens is a Manifest V3 Chrome extension for inspecting page design and collec
 
 ## Included tools
 
-- Pick an element, preview it safely, and copy or save its HTML and full browser-computed CSS
+- Pick an element, preview it safely, navigate parents and children, inspect colors/fonts/spacing/contrast, copy its asset URLs, and save its HTML, computed CSS, or a detailed element-specific rebuild prompt
 - Preview a rendered page snapshot with its collected stylesheet applied; download one styled HTML file or browse syntax-highlighted, line-numbered contents of every text file in the ZIP, inspect binary asset previews, search, copy, or save files, and choose which asset categories to include
 - Generate a visual Design MD reference, a coding-tool `SKILL.md`, or an editable rebuild prompt grounded in page structure, colors, typography, spacing, component styles, and readable responsive rules
 - Build a separate Clone prompt ZIP that scrolls to load lazy sections, splits captured HTML into `layout.html` and ordered `sections/*.html` files, and includes those files in the prompt when they fit
