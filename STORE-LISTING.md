@@ -6,15 +6,17 @@ PageLens
 
 ## Short description
 
-Inspect page elements, colors, typography, spacing, and assets. Export design notes and preview edits on the current tab.
+Inspect page elements, contrast, colors, typography, spacing, technology markers, and assets. Capture code and preview edits on the current tab.
 
 ## Detailed description
 
-PageLens is a browser-based toolkit for understanding page design while you browse. Pick an element to preview it safely and inspect its HTML and computed CSS. Preview a rendered page snapshot with collected CSS, download a standalone HTML file, or inspect and download a ZIP with the captured code and accessible assets. Build a visual Design MD reference with measured component styles and responsive rules or a structured rebuild prompt, collect colors, inspect typography by hovering over text, and filter or bundle page assets.
+PageLens is a browser-based toolkit for understanding page design while you browse. Pick an element to preview it safely and inspect its HTML and full browser-computed CSS. Preview a rendered page snapshot with collected CSS, download a standalone HTML file, or inspect and download a ZIP with the captured code and accessible assets. Clone prompt scrolls to load lazy sections, captures a sanitized page structure as `layout.html` and ordered `sections/*.html`, and creates a detailed rebuild brief. It can preserve up to four visible canvas drawings as PNG stills when the browser allows export.
+
+Build a visual Design MD reference, a coding-tool `SKILL.md`, or a structured rebuild prompt. Collect colors, inspect text contrast, export CSS variables or a Tailwind theme, inspect typography by hovering over text, and filter or bundle page assets. Edit page text directly, try live CSS styles, move or remove elements, and review those changes with notes and undo. Check for common template-style page patterns and recognize frameworks, libraries, CMSs, analytics, and services from local evidence.
 
 Preview temporary text and layout edits, measure dimensions and spacing, and undo page experiments. Capture a visible area, full page, snip, or element; wait for lazy content, crop, annotate, blur, add a frame or background, and export PNG, JPG, WebP, or PDF. Compare responsive previews at built-in or custom widths, adjust their scale, arrange them, and save reference screenshots. Choose a bottom dock or sidebar and reorder the toolbar.
 
-PageLens starts only when you click its toolbar button and processes page information in your browser. It does not send page content, URLs, screenshots, or generated notes to a PageLens server. Swap Fonts loads the public family list from Google's fonts repository when opened; applying a Google font requests it from Google Fonts. Clone Page fetches selected assets directly from their source hosts when browser access permits. Files are saved only when you choose an export or download action.
+PageLens starts only when you click its toolbar button and processes page information in your browser. It does not send page content, URLs, screenshots, or generated notes to a PageLens server. Tech stack and template-pattern scans are local heuristic checks: they do not inspect server headers, prove AI authorship, or measure design quality. Swap Fonts loads the public family list from Google's fonts repository when opened; applying a Google font requests it from Google Fonts. Clone tools fetch selected assets directly from their source hosts when browser access permits. Files are saved only when you choose an export or download action.
 
 Some pages, including Chrome internal pages and Chrome Web Store pages, cannot be inspected. Sites may block an embedded responsive preview. Static snapshots do not reproduce a site's backend or application behavior. Use collected content and assets only when you have permission.
 
