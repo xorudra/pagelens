@@ -2201,7 +2201,7 @@
     const info = currentInfo();
     const selected = info ? selectedCard() : "";
     const responsiveOptions = [...new Set([280, 320, 344, 360, 375, 430, 673, 768, 1024, 1280, 1440, 1920, ...state.preferences.responsiveWidths])].sort((a, b) => a - b);
-    const designDetails = state.tool === "design-md" ? pageDetails() : { colors: [], fonts: [], spacing: [], components: [], mediaQueries: [] };
+    const designDetails = state.tool === "design-md" ? pageDetails() : { colors: [], fonts: [], spacing: [], components: [], motion: [], mediaQueries: [] };
     const promptText = state.tool === "prompt" ? designPrompt(state.promptInputs) : "";
     const contrastFindings = state.tool === "colors" ? scanContrast() : [];
     const cloneFile = state.cloneZipFiles.find((file) => file.name === state.cloneSelectedFile) || state.cloneZipFiles[0];
