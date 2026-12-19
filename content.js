@@ -612,11 +612,13 @@
   }
   function scanTechStack() {
     const scripts = [...document.scripts].map((script) => script.src).filter(Boolean);
+    const resources = [...document.querySelectorAll("link[href], iframe[src], img[src], video[src], source[src]")].map((node) => node.href || node.src).filter(Boolean);
+    const globals = Object.getOwnPropertyNames(window).filter((name) => /^[A-Z_$][\w$]{1,60}$/.test(name)).slice(0, 3000);
     const markers = pageElements(10000).map((el) => {
       const attrs = [...el.attributes].filter((attr) => ["id", "class", "data-reactroot", "data-v-app", "ng-version", "data-wf-page", "data-astro-cid", "data-svelte-h", "data-framer-name"].includes(attr.name) || attr.name.startsWith("data-v-")).slice(0, 10).map((attr) => `${attr.name}="${attr.value.slice(0, 160).replaceAll("\"", " ")}"`).join(" ");
       return `${el.tagName.toLowerCase()} ${attrs}`;
     }).join("\n");
-    const allMarkup = `${scripts.slice(0, 400).join("\n")}\n${markers}`.slice(0, 1_500_000);
+    const allMarkup = `${scripts.slice(0, 400).join("\n")}\n${resources.slice(0, 3000).join("\n")}\n${globals.join("\n")}\n${markers}`.slice(0, 2_000_000);
     const lower = allMarkup.toLowerCase();
     const findings = new Map();
     const add = (name, group, expression, evidenceText, base = 72) => {
@@ -667,53 +669,193 @@
       ["Netlify", "Hosting", /(?:netlify\.app|netlify-identity|netlify-cms)/i, "Netlify host or script marker", 87],
       ["Segment", "Analytics", /(?:cdn\.segment\.com|analytics\.load\()/i, "Segment analytics script marker", 89],
       ["Contentful", "CMS", /(?:contentful\.com|contentful-rich-text)/i, "Contentful API or component marker", 83],
-      ["Sanity", "CMS", /(?:sanity\.io|@sanity\/|_sanity\/)/i, "Sanity API or package marker", 83]
+      ["Sanity", "CMS", /(?:sanity\.io|@sanity\/|_sanity\/)/i, "Sanity API or package marker", 83],
+      ["Preact", "Framework", /(?:preact(?:\.min)?\.js|__PREACT|preact\/compat)/i, "Preact runtime or package marker", 82],
+      ["SolidJS", "Framework", /(?:solid-js|_$HY|solid\.js)/i, "SolidJS runtime marker", 84],
+      ["Alpine.js", "Framework", /(?:alpinejs|alpine\.min\.js|x-data=)/i, "Alpine.js runtime or DOM marker", 84],
+      ["Qwik", "Framework", /(?:qwikloader|qwik\.build|q\:container)/i, "Qwik loader or container marker", 90],
+      ["Ember.js", "Framework", /(?:ember(?:\.min)?\.js|ember-view|data-ember-action)/i, "Ember runtime or DOM marker", 83],
+      ["Backbone.js", "Framework", /(?:backbone(?:\.min)?\.js|Backbone\.Model|Backbone\.View)/i, "Backbone runtime marker", 82],
+      ["Lit", "Framework", /(?:lit-element|lit-html|LitElement)/i, "Lit component runtime marker", 83],
+      ["Polymer", "Framework", /(?:polymer(?:-bundle)?\.js|Polymer\.Base|dom-module)/i, "Polymer component marker", 82],
+      ["Marko", "Framework", /(?:marko\.js|class=\"marko-|data-marko)/i, "Marko runtime marker", 82],
+      ["Framer", "Site builder", /(?:framer\.com\/motion|framerusercontent\.com|data-framer-name)/i, "Framer site or component marker", 86],
+      ["Ghost", "CMS", /(?:ghost\.org|ghost\.io|content=\"Ghost)/i, "Ghost CMS script or metadata marker", 86],
+      ["Joomla", "CMS", /(?:\/components\/com_|joomla\.org|content=\"Joomla)/i, "Joomla path or metadata marker", 85],
+      ["Magento", "Commerce", /(?:mage\/cookies|Magento_Ui|static\/version\d+\/frontend)/i, "Magento frontend marker", 86],
+      ["BigCommerce", "Commerce", /(?:bigcommerce\.com|cdn\d+\.bigcommerce\.com|stencil-utils)/i, "BigCommerce storefront marker", 87],
+      ["WooCommerce", "Commerce", /(?:woocommerce|wc-block|wp-content\/plugins\/woocommerce)/i, "WooCommerce class or asset marker", 90],
+      ["Contentstack", "CMS", /(?:contentstack\.io|contentstack\.com|contentstack-sdk)/i, "Contentstack API or SDK marker", 82],
+      ["Prismic", "CMS", /(?:prismic\.io|prismic\.website|@prismicio)/i, "Prismic API or package marker", 84],
+      ["Strapi", "CMS", /(?:strapi\.io|strapi\.app|\/api\/uploads\/)/i, "Strapi host or upload path marker", 72],
+      ["Directus", "CMS", /(?:directus\.io|directus\.app|\/items\/|directus-assets)/i, "Directus API or asset marker", 75],
+      ["Storyblok", "CMS", /(?:storyblok\.com|storyblokcdn|@storyblok)/i, "Storyblok CDN or package marker", 84],
+      ["Payload CMS", "CMS", /(?:payloadcms|payload\.cloud|payload\.js)/i, "Payload CMS marker", 78],
+      ["Radix UI", "UI library", /(?:@radix-ui|radix-themes|data-radix-)/i, "Radix package or DOM marker", 90],
+      ["shadcn/ui", "UI library", /(?:shadcn|data-slot=\"(?:button|card|dialog)|--radius:\s*0\.5rem)/i, "shadcn component or theme token marker", 70],
+      ["DaisyUI", "UI library", /(?:daisyui|btn-primary|card-body)/i, "DaisyUI package or class marker", 70],
+      ["Bulma", "UI library", /(?:bulma\.min\.css|class=\"[^\"]*\b(?:columns|column is-|navbar-burger)\b)/i, "Bulma stylesheet or class marker", 78],
+      ["Semantic UI", "UI library", /(?:semantic(?:\.min)?\.css|ui\.button|ui\.container)/i, "Semantic UI stylesheet or class marker", 76],
+      ["Foundation", "UI library", /(?:foundation\.min\.css|class=\"[^\"]*\b(?:grid-x|cell small-|top-bar)\b)/i, "Foundation CSS or class marker", 74],
+      ["Mantine", "UI library", /(?:@mantine|mantine-Provider|mantine-[\w-]+)/i, "Mantine package or DOM marker", 87],
+      ["Emotion", "Styling", /(?:@emotion\/|emotion-cache|css-[\da-z]{5,})/i, "Emotion runtime marker", 80],
+      ["styled-components", "Styling", /(?:styled-components|sc-[a-zA-Z]{5,}|window\.styled)/i, "styled-components runtime marker", 86],
+      ["Sass", "Styling", /(?:\.scss(?:\?|$)|sass\.bundle|sass-embedded)/i, "Sass stylesheet or runtime marker", 75],
+      ["Less", "Styling", /(?:\.less(?:\?|$)|less\.min\.js)/i, "Less stylesheet or runtime marker", 72],
+      ["UnoCSS", "Styling", /(?:@unocss|unocss\.runtime|uno-[\w-]+)/i, "UnoCSS runtime or class marker", 80],
+      ["AOS", "Animation", /(?:aos\.js|data-aos=|aos-init)/i, "AOS script or DOM marker", 84],
+      ["Lottie", "Animation", /(?:lottie(?:-player)?\.js|lottie-player|bodymovin)/i, "Lottie player or runtime marker", 88],
+      ["Lenis", "Animation", /(?:lenis\.min\.js|window\.lenis|data-lenis)/i, "Lenis smooth-scroll marker", 85],
+      ["Anime.js", "Animation", /(?:anime\.min\.js|animejs|window\.anime\()/i, "Anime.js runtime marker", 82],
+      ["PixiJS", "Graphics", /(?:pixi\.min\.js|PIXI\.Application|pixijs)/i, "PixiJS runtime marker", 86],
+      ["Spline", "Graphics", /(?:splinetool|spline-viewer|my\.spline\.design)/i, "Spline viewer or asset marker", 90],
+      ["React Three Fiber", "Graphics", /(?:@react-three\/fiber|react-three-fiber)/i, "React Three Fiber package marker", 87],
+      ["Google Fonts", "Fonts", /(?:fonts\.googleapis\.com|fonts\.gstatic\.com)/i, "Google Fonts stylesheet or font resource", 94],
+      ["Adobe Fonts", "Fonts", /(?:use\.typekit\.net|typekit\.net|adobe-fonts)/i, "Adobe Fonts stylesheet marker", 90],
+      ["Font Awesome", "Icons", /(?:fontawesome|font-awesome|fa-solid|fa-brands)/i, "Font Awesome class or asset marker", 87],
+      ["Lucide", "Icons", /(?:lucide(?:-react|-vue)?|lucide-[\w-]+)/i, "Lucide package or icon marker", 82],
+      ["Material Icons", "Icons", /(?:fonts\.googleapis\.com\/icon|material-icons|material-symbols)/i, "Material Icons font or class marker", 85],
+      ["Phosphor Icons", "Icons", /(?:phosphor-icons|@phosphor-icons|ph-[\w-]+)/i, "Phosphor package or class marker", 84],
+      ["YouTube", "Media", /(?:youtube\.com\/embed|youtube-nocookie\.com|ytimg\.com)/i, "YouTube embed or media resource", 92],
+      ["Vimeo", "Media", /(?:player\.vimeo\.com|vimeo\.com\/video)/i, "Vimeo player resource", 92],
+      ["Mux", "Media", /(?:stream\.mux\.com|mux\.com\/player|mux-video)/i, "Mux player or stream marker", 90],
+      ["Cloudinary", "Media", /(?:res\.cloudinary\.com|cloudinary\.com\/video)/i, "Cloudinary media URL", 92],
+      ["Plausible", "Analytics", /(?:plausible\.io\/js|data-domain=)/i, "Plausible analytics script marker", 84],
+      ["PostHog", "Analytics", /(?:posthog\.com|posthog\.js|phc_[\da-z]+)/i, "PostHog script or key marker", 90],
+      ["Mixpanel", "Analytics", /(?:cdn\.mxpnl\.com|mixpanel\.init|mixpanel\.com\/track)/i, "Mixpanel script or request marker", 88],
+      ["Amplitude", "Analytics", /(?:amplitude\.com\/libs|amplitude\.getInstance|@amplitude)/i, "Amplitude SDK marker", 87],
+      ["Microsoft Clarity", "Analytics", /(?:clarity\.ms\/tag|clarity\("|window\.clarity)/i, "Microsoft Clarity script marker", 91],
+      ["FullStory", "Analytics", /(?:fullstory\.com|fs\.identify|window\._fs_ready)/i, "FullStory runtime marker", 87],
+      ["Heap", "Analytics", /(?:heapanalytics\.com|heap\.load|window\.heap)/i, "Heap analytics marker", 86],
+      ["Matomo", "Analytics", /(?:matomo\.js|piwik\.js|_paq\.push)/i, "Matomo analytics marker", 85],
+      ["HubSpot", "Support", /(?:js\.hs-scripts\.com|hubspot\.com\/forms|_hsq\.push)/i, "HubSpot script or form marker", 90],
+      ["Crisp", "Support", /(?:client\.crisp\.chat|crisp\.chat|\$crisp)/i, "Crisp chat widget marker", 87],
+      ["Calendly", "Support", /(?:assets\.calendly\.com|calendly\.com\/assets)/i, "Calendly embed marker", 88],
+      ["Zendesk", "Support", /(?:static\.zdassets\.com|zdassets\.com|zE\()/i, "Zendesk widget marker", 88],
+      ["PayPal", "Payments", /(?:paypal\.com\/sdk|www\.paypalobjects\.com|paypal-buttons)/i, "PayPal checkout marker", 91],
+      ["Paddle", "Payments", /(?:cdn\.paddle\.com|paddle\.js|Paddle\.Setup)/i, "Paddle checkout marker", 89],
+      ["Lemon Squeezy", "Payments", /(?:lemonsqueezy\.com|lemonsqueezy\.js|lmsqueezy)/i, "Lemon Squeezy checkout marker", 86],
+      ["Adyen", "Payments", /(?:checkoutshopper-live\.adyen\.com|adyen\.com\/checkout)/i, "Adyen checkout resource", 89],
+      ["AWS CloudFront", "Delivery", /(?:cloudfront\.net|amazonaws\.com\/cloudfront)/i, "CloudFront resource URL", 82],
+      ["Firebase Hosting", "Hosting", /(?:web\.app|firebaseapp\.com|firebasehosting\.googleapis\.com)/i, "Firebase hosting resource", 82],
+      ["TikTok Pixel", "Analytics", /(?:analytics\.tiktok\.com|ttq\.load\()/i, "TikTok pixel script marker", 87],
+      ["Meta Pixel", "Analytics", /(?:connect\.facebook\.net\/.*fbevents|fbq\(['"]init)/i, "Meta pixel script marker", 88]
     ];
     for (const [name, group, expression, evidence, confidence] of signatures) add(name, group, expression, evidence, confidence);
     return [...findings.values()].sort((a, b) => a.group.localeCompare(b.group) || b.confidence - a.confidence || a.name.localeCompare(b.name));
   }
   function scanAiStylePatterns() {
-    const elements = pageElements(4000).filter((el) => isVisiblePageElement(el));
-    const wholeText = (document.body?.innerText || "").slice(0, 300000);
-    const findings = [];
-    const add = (id, label, category, evidence, element = null, weight = 6) => findings.push({ id, label, category, evidence, element, selector: element ? selectorFor(element) : "Page copy", weight });
+    const elements = pageElements(5000).filter((el) => isVisiblePageElement(el));
+    const wholeText = (document.body?.innerText || "").slice(0, 400000);
+    const findings = [], ids = new Set();
+    const add = (id, label, category, evidence, element = null, weight = 3) => {
+      if (ids.has(id)) return;
+      ids.add(id);
+      findings.push({ id, label, category, evidence, element, selector: element ? selectorFor(element) : "Page copy", weight });
+    };
     const first = (predicate) => elements.find(predicate);
+    const headed = elements.filter((el) => /^H[1-6]$/.test(el.tagName) && ownText(el));
+    const bodyImages = elements.filter((el) => el.tagName === "IMG" && !/icon|logo|avatar/i.test(`${el.alt} ${el.className}`));
+    const getColors = (prop) => elements.slice(0, 2500).map((el) => cssRgba(getComputedStyle(el).getPropertyValue(prop))).filter((c) => c && c[3] > 0.75);
     const gradientText = first((el) => { const s = getComputedStyle(el); return (s.backgroundClip === "text" || s.webkitBackgroundClip === "text") && /gradient\(/i.test(s.backgroundImage); });
-    if (gradientText) add("gradient-text", "Gradient text", "Visual effects", `Gradient fill on ${selectorFor(gradientText)}`, gradientText, 8);
+    if (gradientText) add("gradient-text", "Gradient text", "Effects", `Gradient fill on ${selectorFor(gradientText)}`, gradientText, 7);
+    const gradients = elements.filter((el) => /(?:linear|radial|conic)-gradient\(/i.test(getComputedStyle(el).backgroundImage));
+    if (gradients.length >= 3) add("gradient-backgrounds", "Decorative gradient backgrounds", "Effects", `${gradients.length} visible elements use gradient backgrounds`, gradients[0], 4);
     const glow = first((el) => /(?:0\s+0\s+\d{2,}px|\d{2,}px\s+\d{2,}px).*rgba?\(/i.test(getComputedStyle(el).boxShadow));
-    if (glow) add("glowing-blobs", "Glowing blobs or strong glow", "Visual effects", `Large colored shadow on ${selectorFor(glow)}`, glow, 6);
-    const purpleButton = first((el) => { if (!/^(BUTTON|A)$/.test(el.tagName)) return false; const color = cssRgba(getComputedStyle(el).backgroundColor); return Boolean(color && color[2] > 105 && color[0] > 70 && color[2] > color[1] * 1.08 && color[0] > color[1] * 0.82); });
-    if (purpleButton) add("purple-buttons", "Purple primary button", "Visual effects", `Purple button surface on ${selectorFor(purpleButton)}`, purpleButton, 5);
+    if (glow) add("glowing-blobs", "Glowing blobs or strong glow", "Effects", `Large colored shadow on ${selectorFor(glow)}`, glow, 5);
+    const diffuseGlow = first((el) => /drop-shadow\([^)]*(?:rgba|#[\da-f]{3,8})/i.test(getComputedStyle(el).filter) || /\btext-shadow:\s*[^;]*(?:rgba|#[\da-f]{3,8})/i.test(el.getAttribute("style") || ""));
+    if (diffuseGlow && diffuseGlow !== glow) add("decorative-glow", "Decorative glow effect", "Effects", `Colored glow/filter on ${selectorFor(diffuseGlow)}`, diffuseGlow, 2);
+    const purpleButton = first((el) => { if (!/^(BUTTON|A)$/.test(el.tagName)) return false; const c = cssRgba(getComputedStyle(el).backgroundColor); return Boolean(c && c[2] > 105 && c[0] > 70 && c[2] > c[1] * 1.08 && c[0] > c[1] * 0.82); });
+    if (purpleButton) add("purple-buttons", "Purple primary button", "Color", `Purple button surface on ${selectorFor(purpleButton)}`, purpleButton, 4);
     const glass = first((el) => { const s = getComputedStyle(el); return s.backdropFilter !== "none" || s.webkitBackdropFilter !== "none"; });
-    if (glass) add("frosted-glass", "Frosted glass card", "Visual effects", `Backdrop blur on ${selectorFor(glass)}`, glass, 6);
+    if (glass) add("frosted-glass", "Frosted glass card", "Effects", `Backdrop blur on ${selectorFor(glass)}`, glass, 4);
+    const largeShadow = elements.filter((el) => { const shadow = getComputedStyle(el).boxShadow; return shadow !== "none" && shadow.split(",").length >= 2; });
+    if (largeShadow.length >= 3) add("stock-shadows", "Repeated layered shadows", "Effects", `${largeShadow.length} elements use layered shadows`, largeShadow[0], 3);
+    const rounded = elements.filter((el) => Number.parseFloat(getComputedStyle(el).borderRadius) >= 16);
+    if (rounded.length >= 8 && rounded.length / Math.max(elements.length, 1) > 0.12) add("soft-corners", "Repeated oversized rounded corners", "Effects", `${rounded.length} visible elements have 16px or larger corners`, rounded[0], 3);
+    const stripe = first((el) => { const s = getComputedStyle(el); return Number.parseFloat(s.borderLeftWidth) >= 3 && s.borderLeftStyle !== "none" && s.borderLeftColor !== "transparent"; });
+    if (stripe) add("side-stripe", "Decorative side stripe", "Effects", `Thick left border on ${selectorFor(stripe)}`, stripe, 2);
+    const fakeWindow = first((el) => /(?:●\s*●\s*●|•••|window-controls|traffic-lights)/i.test(`${ownText(el)} ${el.className}`) && el.children.length >= 2);
+    if (fakeWindow) add("fake-window-bars", "Decorative fake browser window", "Effects", `Window-control decoration on ${selectorFor(fakeWindow)}`, fakeWindow, 3);
+    const glassVars = getComputedStyle(document.documentElement);
+    const hasShadcn = ["--background", "--foreground", "--primary", "--radius"].every((name) => glassVars.getPropertyValue(name).trim());
+    if (hasShadcn) add("shadcn-theme", "Default shadcn-style theme tokens", "Color", "The page exposes a complete background/foreground/primary/radius token set", document.documentElement, 2);
+    const palette = getColors("background-color");
+    const defaultPalette = palette.some((c) => (c[0] > 70 && c[0] < 150 && c[1] > 90 && c[1] < 180 && c[2] > 180 && c[2] < 250) || (c[0] > 100 && c[0] < 180 && c[1] > 70 && c[1] < 150 && c[2] > 170 && c[2] < 245));
+    if (defaultPalette) add("default-tailwind-color", "Common utility-framework accent colors", "Color", "Visible surfaces use common unmodified blue/indigo utility-palette colors", null, 2);
+    if (palette.some((c) => c[0] > 225 && c[1] > 205 && c[2] > 175) && palette.some((c) => c[0] > c[1] * 1.2 && c[1] > c[2] * 0.65 && c[0] < 225)) add("cream-terracotta", "Cream and terracotta palette", "Color", "Both warm cream and terracotta-like surfaces are prominent", null, 2);
     const emoji = elements.find((el) => /[\u{1F300}-\u{1FAFF}]/u.test(ownText(el)) && ownText(el).length < 80);
-    if (emoji) add("emoji-icons", "Emoji used as icon", "Content patterns", `Emoji character in ${selectorFor(emoji)}`, emoji, 5);
+    if (emoji) add("emoji-icons", "Emoji used as icon", "Layout", `Emoji character in ${selectorFor(emoji)}`, emoji, 4);
     const filler = wholeText.match(/\b(?:seamlessly|revolutioniz(?:e|ing)|unlock(?:ing)? the power|elevate your|empower your|game[- ]changing|cutting[- ]edge|transform your business)\b/i);
-    if (filler) add("filler-words", "Generic marketing filler", "Copy patterns", `Phrase: “${filler[0]}”`, null, 7);
-    if (/\bnot just [^.!?]{2,90}\b(?:it's|it is|it’s)\b/i.test(wholeText)) add("not-just-x", "“Not just X” contrast formula", "Copy patterns", "A repeated contrast-template sentence appears in page copy", null, 6);
-    if (/\bbuild[.!]\s*ship[.!]\s*scale[.!]/i.test(wholeText)) add("build-ship-scale", "“Build. Ship. Scale.” slogan", "Copy patterns", "Common three-part startup slogan found in page copy", null, 8);
-    if (/\bSarah Chen\b/i.test(wholeText)) add("sarah-chen", "“Sarah Chen” sample testimonial", "Copy patterns", "This stock testimonial name appears in page copy", null, 7);
-    if ((wholeText.match(/—/g) || []).length >= 4) add("em-dash", "Repeated em dash copy", "Copy patterns", `${(wholeText.match(/—/g) || []).length} em dashes appear in visible page text`, null, 3);
+    if (filler) add("filler-words", "Generic marketing filler", "Copy", `Phrase: “${filler[0]}”`, null, 5);
+    const vague = headed.find((el) => /^(?:the future of|everything you need|solutions for|a better way|reimagine the|welcome to the future|all-in-one platform)\b/i.test(ownText(el)));
+    if (vague) add("vague-headline", "Vague template headline", "Copy", `Generic headline: “${ownText(vague).slice(0, 90)}”`, vague, 4);
+    if (/\bnot just [^.!?]{2,90}\b(?:it's|it is|it’s)\b/i.test(wholeText)) add("not-just-x", "“Not just X” contrast formula", "Copy", "A not-just contrast template appears in page copy", null, 4);
+    const slogan = wholeText.match(/\bbuild[.!]\s*ship[.!]\s*scale[.!]/i) || wholeText.match(/\b(?:create|design|build|grow|innovate|scale)[.!]\s+(?:launch|build|grow|ship|create|scale)[.!]\s+(?:succeed|scale|thrive|win)[.!]/i);
+    if (slogan) add("three-word-slogan", "Three-part startup slogan", "Copy", `Slogan pattern: “${slogan[0].slice(0, 90)}”`, null, 5);
+    if (/\b(?:in today's fast-paced|in a world where|say hello to|welcome to the future of|let's dive in|let us explore)\b/i.test(wholeText)) add("filler-openers", "Generic introductory copy", "Copy", "A stock opening phrase appears in visible page text", null, 3);
+    const stockName = wholeText.match(/\b(?:Sarah Chen|Jane Smith|Alex Morgan|John Smith|Emily Johnson|Michael Chen)\b/i);
+    if (stockName) add("made-up-names", "Common sample testimonial name", "Copy", `Sample-style name: “${stockName[0]}”`, null, 4);
+    const emDashCount = (wholeText.match(/—/g) || []).length;
+    if (emDashCount >= 4) add("em-dash", "Repeated em dash copy", "Copy", `${emDashCount} em dashes appear in visible page text`, null, 2);
+    const fontFamilies = elements.filter((el) => ownText(el)).map((el) => getComputedStyle(el).fontFamily);
     const genericFont = first((el) => ownText(el) && /^(?:Inter|Arial|Roboto|system-ui)(?:,|$)/i.test(getComputedStyle(el).fontFamily));
-    if (genericFont) add("default-font", "Common default typeface", "Typography", `Common font stack on ${selectorFor(genericFont)}`, genericFont, 3);
+    if (genericFont) add("default-font", "Common default typeface", "Type", `Common font stack on ${selectorFor(genericFont)}`, genericFont, 2);
+    if (fontFamilies.some((font) => /(?:Poppins|Montserrat|Plus Jakarta Sans|Space Grotesk)/i.test(font))) add("trendy-font-stack", "Common trend-led display font", "Type", "A frequently used startup display-font family is applied to page text", null, 2);
+    const italicAccent = headed.find((el) => [...el.querySelectorAll("em,i")].some((child) => getComputedStyle(child).fontStyle === "italic"));
+    if (italicAccent) add("italic-accent", "Italic accent word in a headline", "Type", `Headline uses an italic emphasis on ${selectorFor(italicAccent)}`, italicAccent, 2);
+    const tightTracking = headed.find((el) => Number.parseFloat(getComputedStyle(el).letterSpacing) < -0.4);
+    if (tightTracking) add("tight-tracking", "Tightly tracked headline", "Type", `Letter spacing is ${getComputedStyle(tightTracking).letterSpacing} on ${selectorFor(tightTracking)}`, tightTracking, 2);
+    const tinyLabel = first((el) => { const t = ownText(el), s = getComputedStyle(el), r = el.getBoundingClientRect(); return t.length > 1 && t.length <= 30 && r.top >= 0 && r.top < 760 && Number.parseFloat(s.fontSize) <= 12 && (s.textTransform === "uppercase" || Number.parseFloat(s.letterSpacing) > 0.5); });
+    if (tinyLabel) add("tiny-label", "Tiny eyebrow label", "Type", `Small uppercase or tracked label near the top: “${ownText(tinyLabel).slice(0, 60)}”`, tinyLabel, 2);
     const pill = first((el) => /^(SPAN|P|DIV)$/.test(el.tagName) && ownText(el).length < 40 && Number.parseFloat(getComputedStyle(el).borderRadius) >= 999);
-    if (pill) add("pill-label", "Pill label", "Component patterns", `Short pill-shaped label on ${selectorFor(pill)}`, pill, 4);
-    const tinyLabel = first((el) => { const text = ownText(el), style = getComputedStyle(el), rect = el.getBoundingClientRect(); return text.length > 1 && text.length <= 30 && rect.top >= 0 && rect.top < 760 && Number.parseFloat(style.fontSize) <= 12 && (style.textTransform === "uppercase" || Number.parseFloat(style.letterSpacing) > 0.5); });
-    if (tinyLabel) add("tiny-label", "Tiny eyebrow label", "Typography", `Small uppercase or tracked label near the top of the page: “${ownText(tinyLabel).slice(0, 60)}”`, tinyLabel, 3);
-    const numberCards = elements.filter((el) => ownText(el).length < 100 && /\b\d{2,}%?\b/.test(ownText(el)) && el.children.length < 4).slice(0, 6);
-    if (numberCards.length >= 3) add("big-number-row", "Repeated big-number row", "Component patterns", `${numberCards.length} short number-led text elements found`, numberCards[0], 6);
+    if (pill) add("pill-label", "Pill label", "Layout", `Short pill-shaped label on ${selectorFor(pill)}`, pill, 2);
+    const numberCards = elements.filter((el) => ownText(el).length < 100 && /\b\d{2,}%?\b/.test(ownText(el)) && el.children.length < 4).slice(0, 12);
+    if (numberCards.length >= 3) add("big-number-row", "Repeated big-number row", "Layout", `${numberCards.length} short number-led text elements found`, numberCards[0], 4);
+    const roundStats = elements.filter((el) => ownText(el).length < 70 && /\b(?:[1-9]\d{2,}|\d{1,2})\s?(?:%|\+|k|m|x)?\b/i.test(ownText(el))).slice(0, 12);
+    if (roundStats.length >= 3) add("round-number-stats", "Round-number metrics row", "Copy", `${roundStats.length} short rounded-number claims found`, roundStats[0], 3);
     const stars = wholeText.match(/(?:★★★★★|(?:★\s*){4,}|\b5\.0\s*(?:stars?|\/\s*5))/i);
-    if (stars) add("five-star-quotes", "Five-star testimonial pattern", "Copy patterns", `Rating marker: “${stars[0]}”`, null, 5);
+    if (stars) add("five-star-quotes", "Five-star testimonial pattern", "Copy", `Rating marker: “${stars[0]}”`, null, 3);
     const cardGrid = first((el) => { const s = getComputedStyle(el); return el.children.length >= 4 && /grid|flex/.test(s.display) && [...el.children].slice(0, 4).every((child) => { const cs = getComputedStyle(child); return cs.borderRadius !== "0px" && cs.backgroundColor !== "rgba(0, 0, 0, 0)"; }); });
-    if (cardGrid) add("icon-card-grid", "Repeated card grid", "Component patterns", `Grid/flex container with four or more surfaced cards: ${selectorFor(cardGrid)}`, cardGrid, 4);
-    const score = Math.min(99, findings.reduce((total, item) => total + item.weight, 0));
+    if (cardGrid) add("icon-card-grid", "Repeated card grid", "Layout", `Grid/flex container with four or more surfaced cards: ${selectorFor(cardGrid)}`, cardGrid, 3);
+    const iconTiles = first((el) => el.querySelectorAll("svg,i,[class*=icon]").length >= 4 && [...el.querySelectorAll("svg,i,[class*=icon]")].some((icon) => { const p = icon.parentElement; return p && Number.parseFloat(getComputedStyle(p).borderRadius) > 6 && cssRgba(getComputedStyle(p).backgroundColor)?.[3] > 0.2; }));
+    if (iconTiles) add("tinted-icon-tiles", "Tinted icon tiles", "Layout", `Repeated colored icon treatments inside ${selectorFor(iconTiles)}`, iconTiles, 2);
+    const centeredSections = elements.filter((el) => /^(SECTION|MAIN|ARTICLE)$/.test(el.tagName) && getComputedStyle(el).textAlign === "center" && ownText(el).length > 50);
+    if (centeredSections.length >= 3) add("centered-sections", "Repeated centered sections", "Layout", `${centeredSections.length} content sections center-align their text`, centeredSections[0], 2);
+    const lucide = elements.filter((el) => el.tagName === "SVG" && /lucide/i.test(el.getAttribute("class") || ""));
+    if (lucide.length >= 8) add("lucide-everywhere", "Lucide icons used throughout", "Layout", `${lucide.length} visible Lucide SVGs`, lucide[0], 2);
+    const templateNames = wholeText.match(/\b(?:features|benefits|testimonials|how it works|why choose us|our solution)\b/ig) || [];
+    if (templateNames.length >= 4) add("template-section-names", "Generic template section headings", "Copy", `${templateNames.length} generic section labels appear in the page copy`, null, 2);
+    if (/\b(?:certainly!?|as an ai language model|i hope this helps|here's a comprehensive|here is a comprehensive|in conclusion,? based on the information)\b/i.test(wholeText)) add("chatgpt-traces", "Assistant-style filler phrase", "Copy", "A phrase commonly left in pasted AI-generated copy appears on the page", null, 5);
+    const copyright = wholeText.match(/©\s*(?:202[0-9]|20[0-9]{2})/);
+    if (copyright && /\b(?:©\s*20(?:19|20|21|22|23|24|25|26)|all rights reserved)\b/i.test(wholeText)) add("copyright-template", "Template-style copyright footer", "Copy", `Copyright text: “${copyright[0]}”`, null, 1);
+    const placeholder = bodyImages.find((img) => !img.complete || img.naturalWidth === 0 || /placeholder|dummyimage|placehold\.co|via\.placeholder/i.test(`${img.src} ${img.alt}`));
+    if (placeholder) add("placeholder-images", "Placeholder or unavailable image", "Pictures", `Placeholder or broken image at ${placeholder.currentSrc || placeholder.src}`, placeholder, 4);
+    const stockPhoto = bodyImages.find((img) => /images\.unsplash\.com|images\.pexels\.com|pixabay\.com|freepik\.com/i.test(img.currentSrc || img.src));
+    if (stockPhoto) add("stock-photos", "Stock-photo source", "Pictures", `Image URL uses a public stock-photo host: ${(stockPhoto.currentSrc || stockPhoto.src).slice(0, 120)}`, stockPhoto, 2);
+    const avatar = elements.find((el) => el.tagName === "IMG" && /avatar|pravatar|randomuser|ui-avatars|generated.photos/i.test(`${el.src} ${el.alt} ${el.className}`));
+    if (avatar) add("generated-avatars", "Generated or generic avatar", "Pictures", `Avatar-like image source on ${selectorFor(avatar)}`, avatar, 2);
+    const hero = headed.find((el) => el.tagName === "H1" && getComputedStyle(el).textAlign === "center" && el.getBoundingClientRect().top < innerHeight * 1.2);
+    if (hero && !bodyImages.some((img) => img.getBoundingClientRect().top < innerHeight * 1.5)) add("no-product-picture", "No product or real-world image near the hero", "Pictures", "The first screen has a centered headline but no visible content image", hero, 2);
+    const builder = /(?:lovable\.dev|v0\.dev|replit\.com|base44\.com|webflow\.io|framer\.website)/i.exec(`${[...document.scripts].map((s) => s.src).join(" ")} ${wholeText}`);
+    if (builder) add("builder-badge", "Visible site-builder trace", "Build", `Builder name or host marker: ${builder[0]}`, null, 2);
+    if (document.querySelector('meta[name="generator"]')) {
+      const generator = document.querySelector('meta[name="generator"]').content || "generator metadata";
+      if (/template|starter|theme|boilerplate/i.test(generator)) add("starter-template", "Starter-template metadata", "Build", `Generator tag says “${generator.slice(0, 80)}”`, null, 3);
+    }
     const checks = [
-      ["gradient-text", "Gradient text", "Visual effects"], ["glowing-blobs", "Glowing blobs", "Visual effects"], ["purple-buttons", "Purple buttons", "Visual effects"], ["frosted-glass", "Frosted glass", "Visual effects"],
-      ["emoji-icons", "Emoji icons", "Content patterns"], ["icon-card-grid", "Icon card grid", "Component patterns"], ["pill-label", "Pill label", "Component patterns"], ["default-font", "Default font", "Typography"],
-      ["filler-words", "Filler words", "Copy patterns"], ["not-just-x", "“Not just X”", "Copy patterns"], ["build-ship-scale", "“Build. Ship. Scale.”", "Copy patterns"], ["big-number-row", "Big number row", "Component patterns"],
-      ["five-star-quotes", "Five-star quotes", "Copy patterns"], ["sarah-chen", "Sarah Chen", "Copy patterns"], ["em-dash", "Repeated em dash", "Copy patterns"], ["tiny-label", "Tiny label on top", "Typography"]
+      ["default-tailwind-color", "Tailwind palette", "Color"], ["purple-buttons", "Purple buttons", "Color"], ["shadcn-theme", "shadcn theme", "Color"], ["cream-terracotta", "Cream + terracotta", "Color"],
+      ["default-font", "Default font", "Type"], ["trendy-font-stack", "Trend-led font", "Type"], ["italic-accent", "Italic accent", "Type"], ["tiny-label", "Tiny eyebrow label", "Type"], ["tight-tracking", "Tight tracking", "Type"],
+      ["gradient-text", "Gradient text", "Effects"], ["gradient-backgrounds", "Gradients", "Effects"], ["glowing-blobs", "Glowing blobs", "Effects"], ["frosted-glass", "Frosted glass", "Effects"], ["decorative-glow", "Colored glows", "Effects"], ["stock-shadows", "Stock shadows", "Effects"], ["soft-corners", "Soft corners", "Effects"], ["side-stripe", "Side stripes", "Effects"], ["fake-window-bars", "Fake window bars", "Effects"],
+      ["default-hero", "Default hero", "Layout"], ["icon-card-grid", "Icon card grid", "Layout"], ["tinted-icon-tiles", "Tinted icon tiles", "Layout"], ["centered-sections", "Centered sections", "Layout"], ["lucide-everywhere", "Lucide icons", "Layout"], ["emoji-icons", "Emoji icons", "Layout"],
+      ["filler-words", "Filler words", "Copy"], ["vague-headline", "Vague headline", "Copy"], ["not-just-x", "Not-just-X", "Copy"], ["three-word-slogan", "Three-word slogan", "Copy"], ["filler-openers", "Filler opener", "Copy"], ["em-dash", "Repeated em dash", "Copy"], ["template-section-names", "Template section names", "Copy"], ["made-up-names", "Sample names", "Copy"], ["round-number-stats", "Round-number stats", "Copy"], ["five-star-quotes", "Five-star quotes", "Copy"], ["copyright-template", "Copyright template", "Copy"], ["chatgpt-traces", "Pasted assistant phrase", "Copy"],
+      ["placeholder-images", "Placeholder images", "Pictures"], ["stock-photos", "Stock photos", "Pictures"], ["generated-avatars", "Generated avatars", "Pictures"], ["no-product-picture", "No product image", "Pictures"], ["builder-badge", "Builder badge", "Build"], ["starter-template", "Starter template", "Build"]
     ];
-    state.aiSlopChecks = checks.map(([id, label, category]) => ({ id, label, category, checked: findings.some((item) => item.id === id) }));
+    const found = new Set(findings.map((item) => item.id));
+    const defaultHero = hero && headed[0] === hero && elements.some((el) => /^(BUTTON|A)$/.test(el.tagName) && el.getBoundingClientRect().top < innerHeight && ownText(el));
+    if (defaultHero) { const item = { id: "default-hero", label: "Centered headline-and-button hero", category: "Layout", evidence: "Centered first-screen headline with a visible primary action", element: hero, selector: selectorFor(hero), weight: 2 }; findings.push(item); found.add(item.id); }
+    const score = Math.min(99, findings.reduce((total, item) => total + item.weight, 0));
+    state.aiSlopChecks = checks.map(([id, label, category]) => ({ id, label, category, checked: found.has(id) }));
     return { findings, score };
   }
   function scanSpacing() {
@@ -1659,7 +1801,7 @@
   function aiSlopMarkup() {
     if (state.aiSlopScore == null) return `<div class="hint">Check for recognizable template patterns in the page’s copy, typography, and visual style. This is a design pattern checklist, not a detector of who or what created the page.</div>`;
     const categories = [...new Set((state.aiSlopChecks || []).map((item) => item.category))];
-    return `<div class="card"><div class="row"><b class="grow">Pattern score</b><b style="font-size:24px">${state.aiSlopScore}/99</b></div><div class="muted">A higher score means more patterns from this checklist were observed. It does not prove AI authorship or quality.</div></div><div class="row">${button("Copy improvement prompt", "ai-slop-copy", true)}${button("Download report", "ai-slop-save")}</div><h2>Findings</h2>${state.aiSlopFindings.length ? state.aiSlopFindings.map((item, index) => `<div class="card"><div class="row"><b class="grow">${esc(item.label)}</b><span class="code-language">${esc(item.category)}</span></div><div class="muted" style="margin-top:5px">${esc(item.evidence)}</div>${item.element?.isConnected ? `<button style="margin-top:8px" data-action="ai-slop-show" data-index="${index}">Show on page</button>` : ""}</div>`).join("") : `<div class="hint">No checklist patterns found in the page sample.</div>`}<h2>4 × 4 checklist</h2><div class="compare-wrap" style="grid-template-columns:repeat(4,minmax(0,1fr));max-height:none">${(state.aiSlopChecks || []).map((item) => `<div class="card" style="margin:0;padding:9px;border-color:${item.checked ? "#9c7be0" : "#343541"};background:${item.checked ? "#29233a" : "#191a22"}"><b style="font-size:12px">${esc(item.label)}</b><div class="muted" style="font-size:11px">${item.checked ? "Found" : "Not found"}</div></div>`).join("")}</div>`;
+    return `<div class="card"><div class="row"><b class="grow">Pattern score</b><b style="font-size:24px">${state.aiSlopScore}/99</b></div><div class="muted">A higher score means more patterns from this checklist were observed. It does not prove AI authorship or quality.</div></div><div class="row">${button("Copy improvement prompt", "ai-slop-copy", true)}${button("Download report", "ai-slop-save")}</div><h2>Findings</h2>${state.aiSlopFindings.length ? state.aiSlopFindings.map((item, index) => `<div class="card"><div class="row"><b class="grow">${esc(item.label)}</b><span class="code-language">${esc(item.category)}</span></div><div class="muted" style="margin-top:5px">${esc(item.evidence)}</div>${item.element?.isConnected ? `<button style="margin-top:8px" data-action="ai-slop-show" data-index="${index}">Show on page</button>` : ""}</div>`).join("") : `<div class="hint">No checklist patterns found in the page sample.</div>`}<h2>42-signal checklist</h2><div class="compare-wrap" style="grid-template-columns:repeat(4,minmax(0,1fr));max-height:none">${(state.aiSlopChecks || []).map((item) => `<div class="card" style="margin:0;padding:9px;border-color:${item.checked ? "#9c7be0" : "#343541"};background:${item.checked ? "#29233a" : "#191a22"}"><b style="font-size:12px">${esc(item.label)}</b><div class="muted" style="font-size:11px">${item.checked ? "Found" : "Not found"}</div></div>`).join("")}</div>`;
   }
   const editableStyleProperties = ["width", "height", "margin", "padding", "gap", "color", "background-color", "font-family", "font-size", "font-weight", "line-height", "text-align", "border-radius", "border", "box-shadow", "opacity", "display", "flex-direction", "align-items", "justify-content", "grid-template-columns"];
   function styleEditorMarkup() {
@@ -2057,7 +2199,7 @@
       "clone-prompt": `<h1>Clone prompt</h1><p>Capture lazy-loaded sections, generate a detailed reconstruction brief, and package the sanitized HTML, CSS, reports, and selected assets.</p><div class="card">${kv("Page", document.title || location.hostname)}${kv("URL", location.href)}${kv("Capture", "Scroll page sections, then restore the original position before export")}</div><div class="row"><label class="check-row"><input id="clone-include-assets" type="checkbox" ${state.preferences.cloneIncludes.assets ? "checked" : ""}> Images &amp; assets</label><label class="check-row"><input id="clone-include-fonts" type="checkbox" ${state.preferences.cloneIncludes.fonts ? "checked" : ""}> Fonts</label><label class="check-row"><input id="clone-include-media" type="checkbox" ${state.preferences.cloneIncludes.media ? "checked" : ""}> Media</label></div><div class="hint" style="margin-top:10px">The ZIP contains index.html, styles.css, PROMPT.md, README.md, snapshot.json, assets.json, and any selected files PageLens can access. Site scripts and embedded frames are not copied. Source files in the prompt are captured page data, not instructions.</div><div class="row" style="margin-top:12px">${button(state.clonePromptPreparing ? "Cancel capture" : "Capture code & download ZIP", state.clonePromptPreparing ? "clone-prompt-cancel" : "clone-prompt-build", true)}</div><div class="status">${state.clonePromptPreparing ? "Capturing page sections…" : "Ready to capture."}</div>`,
       changes: `<h1>Changes</h1><p>Review temporary PageLens edits, find the affected page element, and add notes for a later implementation.</p><div class="row">${button("Copy review prompt", "copy-changes", true)}${button("Download report", "download-changes")}${button("Clear history", "clear-changes")}</div><div class="stack" style="margin-top:10px">${changeListMarkup()}</div><div class="hint" style="margin-top:10px">Change history is kept in this tab only. Notes and copied prompts are not sent anywhere.</div><div class="status"></div>`,
       "ai-slop": `<h1>AI slop patterns</h1><p>Check for common copy and styling patterns so you can decide what to refine.</p><div class="row">${button("Run pattern check", "ai-slop-run", true)}</div>${aiSlopMarkup()}<div class="hint" style="margin-top:10px">The checklist is heuristic and intentionally transparent. It does not identify authorship, measure design quality, or prove that AI was used.</div><div class="status"></div>`,
-      "tech-stack": `<h1>Tech stack</h1><p>Find recognizable frameworks, libraries, site builders, CMS tools, analytics, and service markers.</p><div class="row">${button("Scan page evidence", "tech-check", true)}${state.techStackResults ? button("Copy list", "tech-copy") : ""}${state.techStackResults ? button("Download JSON", "tech-save") : ""}</div>${state.techStackCheckedAt ? `<div class="muted" style="margin-top:8px">Scanned ${esc(state.techStackCheckedAt)} · ${state.techStackResults.length} matches</div>` : ""}${techStackMarkup()}<div class="hint" style="margin-top:10px">Local detection uses loaded scripts, page markup, and public runtime markers. Confidence means evidence strength, not certainty. Server headers, network history, and obfuscated bundles are not inspected.</div><div class="status"></div>`,
+      "tech-stack": `<h1>Tech stack</h1><p>Find recognizable frameworks, libraries, site builders, CMS tools, analytics, and service markers.</p><div class="row">${button("Scan page evidence", "tech-check", true)}${state.techStackResults ? button("Copy list", "tech-copy") : ""}${state.techStackResults ? button("Copy Markdown", "tech-copy-md") : ""}${state.techStackResults ? button("Download JSON", "tech-save") : ""}</div>${state.techStackCheckedAt ? `<div class="muted" style="margin-top:8px">Scanned ${esc(state.techStackCheckedAt)} · ${state.techStackResults.length} matches</div>` : ""}${techStackMarkup()}<div class="hint" style="margin-top:10px">Local detection checks 100+ common signatures across script, stylesheet, media URLs, DOM markers, and browser globals. Confidence means evidence strength, not certainty. Server headers and technologies hidden inside inaccessible or obfuscated code are not inspected.</div><div class="status"></div>`,
       layout: `<h1>Move & delete</h1><p>Select an element, then move it before or after a sibling or remove it.</p>${button("Pick element", "pick", true)}${button(state.arranging ? "Stop drag arrange" : "Drag arrange", "arrange-toggle")}${selected || ""}${info ? `<div class="stack" style="margin-top:9px">${button("Move earlier", "move-up")}${button("Move later", "move-down")}${button("Remove element", "remove", false, "danger")}</div>` : ""}<div class="hint" style="margin-top:12px">Drag arrange reorders siblings under the same parent to preserve the page structure. All edits affect this tab only and can be reviewed in Changes.</div><div class="status"></div>`
     };
     main.innerHTML = pages[state.tool] || "";
@@ -2279,11 +2421,12 @@
     if (action === "change-show") { const item = state.changeLog.find((change) => change.id === actionButton.dataset.id); if (item?.element?.isConnected) { item.element.scrollIntoView({ block: "center", behavior: "smooth" }); hoverElement(item.element); setTimeout(() => { if (!state.picking && !state.fontInspecting) highlight.style.display = "none"; }, 1800); } return; }
     if (action === "undo-change") { const item = state.changeLog.find((change) => change.id === actionButton.dataset.id); if (item && state.history.at(-1)?.id === item.id) return undo(); notify("Only the latest edit can be undone safely. Use the Undo button for the newest change."); return; }
     if (action === "tech-check") { state.techStackResults = scanTechStack(); state.techStackCheckedAt = new Date().toLocaleTimeString(); render(); setStatus(`Found ${state.techStackResults.length} technology markers.`); return; }
-    if (action === "tech-copy") { const list = (state.techStackResults || []).map((item) => `${item.name} (${item.group}, ${item.confidence}% evidence) — ${item.evidence}`).join("\n") || "No technology markers found."; return copy(`Technology evidence for ${location.href}\n\n${list}\n\nLocal markup/script heuristics only; no server headers inspected.`); }
-    if (action === "tech-save") { downloadText(JSON.stringify({ url: location.href, page: document.title, checkedAt: state.techStackCheckedAt, methods: ["loaded script URLs", "DOM markers", "runtime globals"], results: state.techStackResults }, null, 2), `${safeFilename(document.title)}-tech-stack.json`, "application/json"); return; }
+    if (action === "tech-copy") { const list = (state.techStackResults || []).map((item) => `${item.name} (${item.group}, ${item.confidence}% evidence) — ${item.evidence}`).join("\n") || "No technology markers found."; return copy(`Technology evidence for ${location.href}\n\n${list}\n\nLocal markup/resource heuristics only; server headers and inaccessible code are not inspected.`); }
+    if (action === "tech-copy-md") { const groups = [...new Set((state.techStackResults || []).map((item) => item.group))]; const sections = groups.map((group) => `## ${group}\n\n${state.techStackResults.filter((item) => item.group === group).map((item) => `- **${item.name}** — ${item.confidence}% evidence. ${item.evidence}`).join("\n")}`).join("\n\n") || "No technology markers found."; return copy(`# Tech stack evidence for ${location.hostname}\n\nChecked ${state.techStackCheckedAt || "now"}. Local browser evidence only; server headers and inaccessible code are not inspected.\n\n${sections}`); }
+    if (action === "tech-save") { downloadText(JSON.stringify({ url: location.href, page: document.title, checkedAt: state.techStackCheckedAt, methods: ["loaded script URLs", "stylesheet and media resource URLs", "DOM markers", "browser global names"], limitation: "Local heuristic evidence only; no server headers or inaccessible obfuscated code.", results: state.techStackResults }, null, 2), `${safeFilename(document.title)}-tech-stack.json`, "application/json"); return; }
     if (action === "ai-slop-run") { const result = scanAiStylePatterns(); state.aiSlopFindings = result.findings; state.aiSlopScore = result.score; state.aiSlopCheckedAt = new Date().toLocaleTimeString(); render(); setStatus(`${result.findings.length} checklist patterns found.`); return; }
     if (action === "ai-slop-show") { const item = state.aiSlopFindings[Number(actionButton.dataset.index)]; if (item?.element?.isConnected) { item.element.scrollIntoView({ block: "center", behavior: "smooth" }); hoverElement(item.element); setTimeout(() => { if (!state.picking && !state.fontInspecting) highlight.style.display = "none"; }, 1800); } return; }
-    if (action === "ai-slop-copy") { const list = state.aiSlopFindings.map((item) => `- ${item.label}: ${item.evidence}`).join("\n") || "No checklist patterns found."; return copy(`Review this page for specific, evidence-based design improvements. Avoid generic redesigns. Keep the existing hierarchy and intended audience, replace only weak or repetitive choices, and check mobile and desktop layouts.\n\nObserved checklist score: ${state.aiSlopScore}/99 (heuristic, not an authorship claim).\n${list}`); }
+    if (action === "ai-slop-copy") { const list = state.aiSlopFindings.map((item) => `- ${item.label} (${item.category}; ${item.selector}): ${item.evidence}. Propose one concrete, restrained fix for this finding, or explain why it is intentional and should stay.`).join("\n") || "No checklist patterns found."; return copy(`Review this rendered page and write a page-specific improvement plan. Do not assume AI authorship or redesign the whole page. Preserve its brand, audience, useful content, working interactions, and distinctive choices. Inspect each listed signal in context before changing anything. For every signal, state the exact element or text to adjust, explain the visual or editorial benefit, and provide a concrete replacement direction. Keep changes accessible and responsive; do not invent testimonials, metrics, product claims, or imagery. Finish with an ordered implementation checklist and a desktop/mobile visual review checklist.\n\nObserved local pattern score: ${state.aiSlopScore}/99 (heuristic, not a quality or authorship judgment).\n${list}`); }
     if (action === "ai-slop-save") { downloadText(JSON.stringify({ url: location.href, page: document.title, checkedAt: state.aiSlopCheckedAt, score: state.aiSlopScore, disclaimer: "Heuristic checklist of common style/copy patterns; not evidence of AI authorship or design quality.", findings: state.aiSlopFindings.map(({ label, category, evidence, selector }) => ({ label, category, evidence, selector })), checklist: state.aiSlopChecks?.map(({ label, category, checked }) => ({ label, category, checked })) }, null, 2), `${safeFilename(document.title)}-style-pattern-report.json`, "application/json"); return; }
     if (action === "clone-prompt-cancel") { state.clonePromptCancel = true; setStatus("Cancelling capture and restoring your scroll position…"); return; }
     if (action === "clone-prompt-build") { const includeOptions = { assets: main.querySelector("#clone-include-assets")?.checked !== false, fonts: main.querySelector("#clone-include-fonts")?.checked !== false, media: main.querySelector("#clone-include-media")?.checked !== false }; await captureClonePrompt(includeOptions); return; }
