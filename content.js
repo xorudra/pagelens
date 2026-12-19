@@ -895,20 +895,28 @@
     const markerNamespace = `pl-${Math.random().toString(36).slice(2, 10)}`;
     const measuredAttribute = `data-${markerNamespace}-measured`;
     const pseudoAttribute = `data-${markerNamespace}-pseudo`;
-    const measuredStyleLimit = 2000000;
+    const measuredStyleLimit = 8000000;
     let measuredStyleChars = 0;
     let measuredStylesTruncated = false;
     let pseudoElementsFound = 0;
     let pseudoRulesTruncated = false;
     const pseudoProps = ["content", "display", "position", "inset", "width", "height", "margin", "padding", "border", "border-radius", "background", "background-image", "background-repeat", "background-size", "background-position", "color", "font-family", "font-size", "font-style", "font-weight", "line-height", "letter-spacing", "white-space", "text-align", "text-shadow", "box-shadow", "transform", "opacity", "filter", "mask", "z-index"];
+    const serializeComputedStyle = (style, baseProperties) => {
+      const properties = new Set(baseProperties);
+      for (let propertyIndex = 0; propertyIndex < style.length; propertyIndex++) {
+        const property = style.item(propertyIndex);
+        if (property && !property.startsWith("--")) properties.add(property);
+      }
+      return [...properties].map((property) => {
+        const value = style.getPropertyValue(property).trim();
+        return value ? `${property}:${value}` : "";
+      }).filter(Boolean).join(";");
+    };
     sourceNodes.slice(0, styleElementLimit).forEach((source, index) => {
       const target = cloneNodes[index];
       if (!target || source === host) return;
       const cs = getComputedStyle(source);
-      const declarations = cssProps.map((prop) => {
-        const value = cs.getPropertyValue(prop).trim();
-        return value ? `${prop}:${value}` : "";
-      }).filter(Boolean).join(";");
+      const declarations = serializeComputedStyle(cs, cssProps);
       let styleMarker = measuredStyleCache.get(declarations);
       if (!styleMarker && declarations) {
         const marker = `${markerNamespace}-m${measuredStyleCache.size + 1}`;
@@ -932,10 +940,7 @@
         pseudoElementsFound++;
         const marker = `${markerNamespace}-p${index}`;
         target.setAttribute(pseudoAttribute, marker);
-        const pseudoDeclarations = pseudoProps.map((prop) => {
-          const value = pseudoStyle.getPropertyValue(prop).trim();
-          return value ? `${prop}:${value}` : "";
-        }).filter(Boolean).join(";");
+        const pseudoDeclarations = serializeComputedStyle(pseudoStyle, pseudoProps);
         const rule = `:where([${pseudoAttribute}="${marker}"])${pseudo}{${pseudoDeclarations}}`;
         if (pseudoRules.length < 2400 && measuredStyleChars + rule.length <= measuredStyleLimit) {
           pseudoRules.push(rule);
