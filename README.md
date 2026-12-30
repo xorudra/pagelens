@@ -57,6 +57,8 @@ Some pages cannot be inspected, including browser settings and Chrome Web Store 
 
 ## Bundled tools and fonts
 
+Clone Page and Clone Prompt ZIPs also include `DESIGN.md` with measured design evidence and `CONTENT.md` with readable headings, text, links, tables and image references. Inline SVGs are exported as individual files when Images & assets is enabled, up to the capture limits. `PROMPT.md` references the complete `index.html` as well as the split sections and stylesheet. Markdown is an additional reference for the captured page and may omit hidden content or complex interactive structure.
+
 PageLens includes 24 open-source font families with multiple weights, styles and language subsets. Swap Fonts can use these families offline on the whole page, headings, body text or a selected element. Other font names can be loaded from Google Fonts. The upstream family list is requested when the font picker opens.
 
 The font library accounts for most of the roughly 21 MB extracted installation. The library is stored in `vendor/font-library.zip` and loaded on demand. Clone page uses fflate for ZIP compression, Highlight.js for code coloring and Prettier for formatting supported files in the preview. Formatting changes the preview copy only. Third-party licenses are in `vendor/licenses/`.
