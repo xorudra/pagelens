@@ -24,6 +24,8 @@ PageLens does not sell or share page information with the developer. When you op
 
 PageLens starts only after you click its toolbar button. You can close the tab to end its in-memory session. You control whether to save files and can manage or delete downloaded files in Chrome or your operating system.
 
+The bundled font library works offline. Other font families may be requested from Google Fonts when applied. The font picker may request the public family catalog from the Google Fonts GitHub repository.
+
 ## Changes and contact
 
 If PageLens's data practices change, this policy will be updated before those changes are introduced. For questions or support, use the [PageLens GitHub issue tracker](https://github.com/xorudra/pagelens/issues).

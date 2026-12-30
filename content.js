@@ -125,6 +125,7 @@
       textarea, input[type=text], input[type=search], select{width:100%;background:#15161d;color:#f5f5fa;border:1px solid #3a3c49;border-radius:9px;padding:11px;outline:none;font-size:14px;line-height:1.45}
       textarea{min-height:125px;resize:vertical;font:13px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
       .code{min-height:90px}.code-editor{position:relative;max-height:42vh;overflow:auto;margin-top:8px;border:1px solid #343746;border-radius:10px;background:#0c0e14;scrollbar-width:thin;scrollbar-color:#555060 #0c0e14}.code-view{min-width:max-content;margin:0;padding:12px 0;border:0;border-radius:0;background:transparent;color:#d7deeb;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;tab-size:2;white-space:pre;overflow:visible}.code-view code{font:inherit}.code-line{display:block;position:relative;min-height:1.65em;padding:0 18px 0 68px;white-space:pre}.code-line::before{content:attr(data-line);position:absolute;left:0;top:0;width:52px;padding-right:14px;color:#747b8b;text-align:right;user-select:none}.code-line.active{background:#b58cff24;box-shadow:inset 2px 0 #b58cff}.code-language{display:inline-flex;align-items:center;padding:3px 7px;border:1px solid #4c3d68;border-radius:6px;background:#28213a;color:#d7c6ff;font:700 11px/1.2 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.02em}.tok-tag,.tok-keyword{color:#c792ea}.tok-attribute,.tok-property,.tok-key,.tok-function{color:#82aaff}.tok-string{color:#c3e88d}.tok-comment{color:#788398;font-style:italic}.tok-punctuation,.tok-operator{color:#89ddff}.tok-meta{color:#ffcb6b}.tok-entity{color:#f78c6c}.tok-color,.tok-number{color:#f78c6c}.tok-variable{color:#f07178}.tok-heading{color:#ffcb6b;font-weight:700}.tok-inline-code{color:#c3e88d;background:#1a2630;border-radius:3px}.hint{padding:12px;border-radius:10px;background:#1a1c25;color:#d0d1dc;font-size:13px;font-weight:500;line-height:1.45}
+      .hljs-keyword,.hljs-selector-tag,.hljs-tag{color:#c792ea}.hljs-name,.hljs-attr,.hljs-attribute,.hljs-title,.hljs-property{color:#82aaff}.hljs-string,.hljs-regexp,.hljs-bullet{color:#c3e88d}.hljs-comment,.hljs-quote{color:#788398;font-style:italic}.hljs-number,.hljs-literal,.hljs-symbol{color:#f78c6c}.hljs-meta,.hljs-section{color:#ffcb6b}.hljs-variable,.hljs-built_in{color:#f07178}
       .code-search{display:flex;gap:8px;align-items:center;margin-top:8px}.code-search input{flex:1;min-width:130px}.code-search button{flex:none}
       .asset-report{margin-top:12px;border:1px solid #3a3c49;border-radius:10px;background:#171820;overflow:hidden}.asset-report summary{padding:11px 12px;cursor:pointer;font-size:13px;font-weight:700;color:#ecebf3}.asset-report[open] summary{border-bottom:1px solid #343541}.asset-report-list{padding:0 12px 8px}.asset-report-item{padding:10px 0;border-bottom:1px solid #30313c}.asset-report-item:last-child{border:0}.asset-report-top{display:flex;gap:8px;align-items:center;justify-content:space-between}.asset-report-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.asset-report-status{flex:none;border-radius:999px;padding:3px 8px;background:#292b36;color:#dedce7;font-size:11px;font-weight:700}.asset-report-status.included{background:#17382c;color:#b8f2ce}.asset-report-status.failed{background:#3b2927;color:#ffc9bb}.asset-report-status.skipped{background:#35313f;color:#ddd0ff}.asset-report-path,.asset-report-url{overflow-wrap:anywhere;word-break:break-all}
       .swatch{display:flex;gap:10px;align-items:center;width:100%;padding:8px;background:transparent;border:0;text-align:left;border-radius:8px}
@@ -318,7 +319,27 @@
   }
   function highlightedCloneCode(source, name) {
     const language = cloneCodeLanguage(name);
+    const grammar = { HTML: "xml", XML: "xml", SVG: "xml", CSS: "css", JSON: "json", JavaScript: "javascript", Markdown: "markdown" }[language];
+    if (grammar && globalThis.hljs?.getLanguage(grammar)) {
+      return String(source).split("\n").map((line, index) => {
+        let markup;
+        try { markup = globalThis.hljs.highlight(line, { language: grammar, ignoreIllegals: true }).value; }
+        catch (_) { markup = esc(line); }
+        return `<span class="code-line" data-line="${index + 1}">${markup}</span>`;
+      }).join("");
+    }
     return String(source).split("\n").map((line, index) => `<span class="code-line" data-line="${index + 1}">${highlightCloneCodeLine(line, language)}</span>`).join("");
+  }
+  async function formatWithBundledPrettier(source, name) {
+    const language = cloneCodeLanguage(name);
+    const options = {
+      HTML: ["html", "html"], XML: ["html", "html"], SVG: ["html", "html"], CSS: ["css", "postcss"],
+      JavaScript: ["babel", "babel", "estree"], JSON: ["json", "babel", "estree"], Markdown: ["markdown", "markdown"],
+      TypeScript: ["typescript", "typescript", "estree"]
+    }[language];
+    if (!options || !globalThis.prettier || !globalThis.prettierPlugins) throw new Error("Formatting is unavailable for this file type.");
+    const [parser, ...plugins] = options;
+    return globalThis.prettier.format(source, { parser, plugins: plugins.map((plugin) => globalThis.prettierPlugins[plugin]).filter(Boolean), printWidth: 100 });
   }
   function cloneFileMarkup() {
     if (!state.cloneZipFiles.length) return `<div class="hint" style="margin-top:12px">Create a ZIP to browse its generated files and exact code contents. Download HTML creates one styled file for quick use.</div>`;
@@ -401,6 +422,28 @@
       state.fontCatalogLoaded = true;
       if (state.tool === "swap-fonts") render();
     }
+  }
+  const bundledFontFaces = new Map();
+  async function applyBundledFont(family) {
+    const entry = globalThis.PageLensFontCatalog?.find((item) => item.family.toLowerCase() === family.toLowerCase());
+    if (!entry) return false;
+    const faces = entry.faces;
+    const missing = faces.filter((face) => !bundledFontFaces.has(face.path));
+    for (let offset = 0; offset < missing.length; offset += 80) {
+      const batch = missing.slice(offset, offset + 80);
+      const response = await chrome.runtime.sendMessage({ type: "pagelens:bundled-fonts", paths: batch.map((face) => face.path) });
+      if (!response?.ok) throw new Error(response?.error || "Bundled font unavailable.");
+      for (const face of batch) {
+        const encoded = response.files[face.path];
+        if (!encoded) continue;
+        const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+        const font = new FontFace(`PageLens ${entry.family}`, bytes.buffer, { weight: face.weight, style: face.style, ...(face.range ? { unicodeRange: face.range } : {}) });
+        await font.load();
+        document.fonts.add(font);
+        bundledFontFaces.set(face.path, font);
+      }
+    }
+    return true;
   }
   function loadPreferences() {
     try {
@@ -1896,6 +1939,15 @@
     });
   }
   function makeZip(files) {
+    if (globalThis.fflate?.zipSync) {
+      const entries = {};
+      const encoder = new TextEncoder();
+      for (const file of files) {
+        const bytes = file.bytes instanceof Uint8Array ? file.bytes : encoder.encode(file.content || "");
+        entries[file.name] = [bytes, { level: /\.(?:png|jpe?g|webp|avif|woff2?|mp[34]|webm|zip)$/i.test(file.name) ? 0 : 6 }];
+      }
+      return new Blob([globalThis.fflate.zipSync(entries)], { type: "application/zip" });
+    }
     const encoder = new TextEncoder();
     const now = new Date();
     const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
@@ -2408,7 +2460,7 @@
       assets: `<h1>Extract assets</h1><p>Find visible, hidden, social preview, CSS, and newly loaded page assets. Copy their URLs or bundle files the source host allows PageLens to fetch.</p><div class="row">${button("Rescan assets", "refresh-assets")}<select id="assets-filter" aria-label="Filter asset type"><option value="all">All types</option><option value="image">Images & backgrounds</option><option value="SVG">Inline SVG</option><option value="media">Video, audio & playlists</option><option value="Font">Fonts</option><option value="interactive">3D & animation</option></select><input id="asset-search" type="text" placeholder="Search name or URL" aria-label="Search assets"></div><div class="row" style="margin-top:8px">${button("Copy visible URLs", "copy-asset-urls")}${button("Download selected ZIP", "download-assets-zip", true)}${button("Download visible ZIP", "download-visible-assets")}</div><div class="muted" style="margin:6px 0">${state.selectedAssets.size} selected</div><div id="assets-list" class="stack">${assetsList(filteredAssets())}</div><div class="status"></div>`,
       colors: `<h1>Extract colors</h1><p>Frequent text, surface, and border colors. Select a swatch to copy it.</p><div class="row">${button("Copy CSS variables", "copy-palette", true)}${button("Copy Tailwind theme", "copy-tailwind")}${button("Export JSON", "export-palette")}</div><div class="card" id="color-list">${colorList(scanColors())}</div><h2>Text contrast review</h2><p>WCAG contrast estimates use browser-computed text and layered background colors. Ratios below 4.5:1 may be hard to read; large text uses a 3:1 guideline.</p>${contrastFindings.length ? contrastFindings.map((item, index) => `<div class="card"><div class="row"><b class="grow">${item.ratio.toFixed(2)}:1 · ${item.large ? "Large text" : "Normal text"}</b><button data-action="contrast-show" data-index="${index}">Show</button></div><div class="muted">${esc(item.selector)} · ${esc(item.text)}</div><div class="muted">${esc(item.color)} on nearest opaque surface ${esc(item.background)}</div></div>`).join("") : `<div class="hint">No text pairs fail the selected WCAG AA contrast thresholds in the scanned elements.</div>`}<div class="status"></div>`,
       fonts: `<h1>Detect fonts</h1><p>Hover over page text to inspect its family, size, weight, and line height.</p>${button(state.fontInspecting ? "Stop font inspection" : "Start hover inspection", "font-hover", true)}${selected || ""}<h2>Detected text styles</h2><div class="card">${fontList(scanFonts())}</div><div class="status"></div>`,
-      "swap-fonts": `<h1>Swap fonts</h1><p>Search the Google Fonts family list or type a family name. Choose which page text to update.</p><div class="card">${kv("Current page fonts", [...new Set(scanFonts().map((f) => f.fontFamily))].slice(0, 5).join(" · ") || "None found")}</div><label class="muted" for="font-choice">Preview font family</label><input id="font-choice" type="text" list="font-options" value="Inter" placeholder="Search fonts, e.g. Space Grotesk"><datalist id="font-options">${[...new Set([...fontChoices, ...(state.fontCatalog || [])])].map((name) => `<option value="${esc(name)}"></option>`).join("")}</datalist><div class="muted" style="margin:5px 0 10px">${state.fontCatalogLoading ? "Loading the full Google Fonts family list…" : state.fontCatalog?.length ? `${state.fontCatalog.length.toLocaleString()} families available` : "Popular families are listed; you can also type a family name."}</div><label class="muted" for="font-scope" style="display:block;margin-top:10px">Apply to</label><select id="font-scope"><option value="all">Whole page</option><option value="headings">Headings</option><option value="body">Body text</option><option value="selected">Selected element</option></select><div class="row" style="margin-top:9px">${button("Apply preview", "apply-font", true)}${button("Reset font", "reset-font")}</div><div class="hint" style="margin-top:10px">The font preview is temporary. Applying a Google font sends the selected family name to Google Fonts.</div><div class="status"></div>`,
+      "swap-fonts": `<h1>Swap fonts</h1><p>Choose a font and preview it on the page.</p><div class="card">${kv("Current page fonts", [...new Set(scanFonts().map((f) => f.fontFamily))].slice(0, 5).join(" · ") || "None found")}</div><label class="muted" for="font-choice">Preview font family</label><input id="font-choice" type="text" list="font-options" value="Inter" placeholder="Search fonts, e.g. Space Grotesk"><datalist id="font-options">${[...new Set([...(globalThis.PageLensFontCatalog || []).map((entry) => entry.family), ...fontChoices, ...(state.fontCatalog || [])])].map((name) => `<option value="${esc(name)}"></option>`).join("")}</datalist><div class="muted" style="margin:5px 0 10px">${globalThis.PageLensFontCatalog?.length || 0} families available offline. Other families can be loaded from Google Fonts.</div><label class="muted" for="font-scope" style="display:block;margin-top:10px">Apply to</label><select id="font-scope"><option value="all">Whole page</option><option value="headings">Headings</option><option value="body">Body text</option><option value="selected">Selected element</option></select><div class="row" style="margin-top:9px">${button("Apply preview", "apply-font", true)}${button("Reset font", "reset-font")}</div><div class="hint" style="margin-top:10px">Bundled fonts work offline. Other font names may load from Google Fonts. Changes are temporary.</div><div class="status"></div>`,
       inspect: `<h1>Inspect & measure</h1><p>Pick an element to read its box size, spacing, and computed styles.</p>${button("Pick element", "pick", true)}${button(state.arranging ? "Stop drag arrange" : "Drag arrange", "arrange-toggle")}${selected || ""}${info ? `<div class="card">${kv("Position", `${Math.round(info.rect.left)}, ${Math.round(info.rect.top)} px`)}${kv("Margin", info.style.margin)}${kv("Padding", info.style.padding)}${kv("Border", info.style.border)}${kv("Display", info.style.display)}${kv("Positioning", info.style.position)}</div><h2>Live style editor</h2><p>Try a CSS change on the selected element. Every applied value can be undone and reviewed in Changes.</p>${button(state.styleEditOpen ? "Hide style editor" : "Edit styles", "toggle-style-editor")}${state.styleEditOpen ? styleEditorMarkup() : ""}` : ""}<h2>Measure distance</h2><p>Click two points in the page to calculate the straight-line distance.</p>${button("Start measuring", "measure")}${state.firstPoint ? `<div class="hint" style="margin-top:8px">First point: ${Math.round(state.firstPoint.x)}, ${Math.round(state.firstPoint.y)} px</div>` : ""}<div class="status"></div>`,
       "edit-text": `<h1>Edit text</h1><p>Click text directly on the page and type in place, or select an element and enter replacement copy below.</p><div class="row">${button(state.textEditing ? "Finish inline editing" : "Edit text on page", "edit-text-toggle", true)}${button("Pick text", "pick")}</div>${state.textEditing ? `<div class="hint">Editing is active. Click another text item to edit it, or press Escape to finish. Page links stay on the current tab.</div>` : ""}${selected || ""}${info ? `<h2>Replace selected text</h2><textarea id="edit-value">${esc(info.el.innerText || "")}</textarea><div class="row">${button("Apply to page", "apply-text", true)}${button("Undo edit", "undo")}</div>` : ""}<div class="hint" style="margin-top:12px">Edits affect this tab only. Use Undo or Changes to review them; reload to restore the original page.</div><div class="status"></div>`,
       screenshot: `<h1>Screenshot</h1><p>Capture the visible area or stitch a long page, then crop, annotate, and export the result.</p><div class="card">${kv("Viewport", `${innerWidth} × ${innerHeight} px`)}${kv("Page", location.hostname)}</div>${state.capturing ? `<div class="row">${button("Cancel capture", "cancel-capture", false, "danger")}</div>` : `<div class="row">${button("Capture visible", "capture-visible", state.preferences.captureMode === "visible")}${button("Capture full page", "capture-full", state.preferences.captureMode === "full")}${button("Capture area", "capture-area")}${button("Capture element", "capture-element")}</div><div class="row" style="margin-top:8px"><label class="check-row"><input id="capture-lazy" type="checkbox" checked> Wait for lazy content while scrolling</label><label class="muted">Scroll wait <select id="capture-delay"><option value="110">Quick</option><option value="300" selected>Balanced</option><option value="650">Careful</option></select></label></div>`}${state.screenshotCanvas ? `<div class="editor-tools">${button("Crop", "editor-crop", state.editorMode === "crop")}${button("Draw", "editor-draw", state.editorMode === "draw")}${button("Arrow", "editor-arrow", state.editorMode === "arrow")}${button("Rectangle", "editor-rect", state.editorMode === "rect")}${button("Text", "editor-text", state.editorMode === "text")}${button("Blur", "editor-blur", state.editorMode === "blur")}${button("View", "editor-view", state.editorMode === "view")}${button("Undo", "editor-undo")}${button("Redo", "editor-redo")}${button("Reset", "editor-reset")}</div><div class="row"><label class="muted">Annotation color <input id="annotation-color" type="color" value="${esc(state.annotationColor)}" style="width:48px;height:38px;padding:3px"></label><label class="grow muted">Text note <input id="annotation-text" type="text" value="${esc(state.annotationText)}" maxlength="120"></label>${button("Add browser frame", "editor-frame")}${button("Add background", "editor-background")}</div><div class="row" style="margin-top:8px">${button("PNG", "editor-png", true)}${button("JPG", "editor-jpg")}${button("WebP", "editor-webp")}${button("PDF", "editor-pdf")}<span class="muted">Frame color <input id="frame-background" type="color" value="#f1f1f4" style="width:48px;height:34px;padding:3px;vertical-align:middle"></span></div><div id="editor-stage" class="editor-stage"></div><div class="muted" style="margin-top:7px">Drag on the image to crop, draw, add shapes, blur an area, or place a note.</div>` : `<div class="hint" style="margin-top:10px">Full page capture can stitch up to 40 screens. Sticky elements may repeat, and some browser pages cannot be captured.</div>`}<div class="status"></div>`,
@@ -2451,6 +2503,12 @@
       if (promptBox) promptBox.value = state.promptDraft || promptText;
     }
     if (state.tool === "clone" && cloneFile) {
+      if (cloneFile.isText && /\.(?:html?|css|js|json|md|svg|xml|tsx?|jsx)$/i.test(cloneFile.name)) {
+        const formatButton = document.createElement("button");
+        formatButton.dataset.action = "clone-format-file";
+        formatButton.textContent = "Format code";
+        main.querySelector("[data-action='clone-copy-file']")?.parentElement?.appendChild(formatButton);
+      }
       if (cloneFile.isText) {
         const contentSlot = main.querySelector("#clone-file-content");
         if (contentSlot) {
@@ -2703,6 +2761,18 @@
       if (!file?.isText) { setStatus("Binary assets do not have readable text contents."); return; }
       return copy(file.content || "");
     }
+    if (action === "clone-format-file") {
+      const file = state.cloneZipFiles.find((item) => item.name === state.cloneSelectedFile);
+      if (!file?.isText) return;
+      try {
+        const formatted = await formatWithBundledPrettier(file.content, file.name);
+        if (formatted === file.content) { setStatus("This file is already formatted."); return; }
+        file.content = formatted;
+        render();
+        setStatus("Formatted the file in this preview. Save it to keep the formatted copy.");
+      } catch (error) { setStatus(error.message || "Could not format this file."); }
+      return;
+    }
     if (action === "clone-save-file") {
       const file = state.cloneZipFiles.find((item) => item.name === state.cloneSelectedFile);
       if (!file) return;
@@ -2786,6 +2856,9 @@
       if (!/^[a-zA-Z0-9 \u00C0-\u024f'-]{1,80}$/.test(family)) { setStatus("Enter a font family name using letters, numbers, spaces, or hyphens."); return; }
       const scope = main.querySelector("#font-scope")?.value || "all";
       if (scope === "selected" && !state.selected?.isConnected) { setStatus("Pick an element first, or choose another scope."); return; }
+      let bundled = false;
+      try { bundled = await applyBundledFont(family); }
+      catch (error) { setStatus(error.message || "Could not load the bundled font."); return; }
       if (!state.fontStyle) { state.fontStyle = document.createElement("style"); state.fontStyle.id = "pagelens-font-preview"; document.documentElement.appendChild(state.fontStyle); }
       const old = state.fontStyle.textContent;
       const priorTarget = state.fontTargetEl;
@@ -2797,8 +2870,9 @@
       if (scope === "selected") { state.selected.setAttribute("data-pagelens-font-target", "selected"); state.fontTargetEl = state.selected; selector = '[data-pagelens-font-target="selected"]'; }
       else state.fontTargetEl = null;
       const fallback = /^(Arial|Georgia|Verdana|system-ui|monospace)$/i.test(family) ? "" : ", sans-serif";
-      state.fontStyle.textContent = `${selector}{font-family:"${family}"${fallback} !important}`;
-      if (!/^(Arial|Georgia|Verdana|system-ui|monospace)$/i.test(family)) {
+      state.fontStyle.textContent = `${selector}{font-family:"${bundled ? `PageLens ${family}` : family}"${fallback} !important}`;
+      if (bundled) { state.fontLink?.remove(); state.fontLink = null; }
+      if (!bundled && !/^(Arial|Georgia|Verdana|system-ui|monospace)$/i.test(family)) {
         if (!state.fontLink) { state.fontLink = document.createElement("link"); state.fontLink.id = "pagelens-google-font"; state.fontLink.rel = "stylesheet"; document.head.appendChild(state.fontLink); }
         state.fontLink.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replaceAll("%20", "+")}:wght@400;500;600;700&display=swap`;
       }

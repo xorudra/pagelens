@@ -137,6 +137,22 @@
       lastError: null,
       onMessage: { addListener() {} },
       sendMessage(message, callback) {
+        if (message?.type === "pagelens:bundled-fonts") {
+          return fetch("vendor/font-library.zip").then((response) => {
+            if (!response.ok) throw new Error("Font library unavailable");
+            return response.arrayBuffer();
+          }).then((buffer) => {
+            const wanted = new Set(message.paths);
+            const entries = window.fflate.unzipSync(new Uint8Array(buffer), { filter: (file) => wanted.has(file.name) });
+            const files = {};
+            for (const [name, bytes] of Object.entries(entries)) {
+              let binary = "";
+              for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+              files[name] = btoa(binary);
+            }
+            return { ok: true, files };
+          }).catch((error) => ({ ok: false, error: error.message }));
+        }
         if (message?.type === "pagelens:capture-visible" || message?.type === "pagelens:capture-frame") {
           this.lastError = { message: "Screenshot capture requires the installed extension. All other page tools are available in this preview." };
           callback?.({ ok: false, error: this.lastError.message });
@@ -153,7 +169,7 @@
         }
       }
     };
-    const openTools = () => {
+    const openTools = async () => {
       const existing = document.getElementById("pagelens-extension-root");
       if (existing) {
         existing.dataset.pagelensOpen = "true";
@@ -162,6 +178,16 @@
         return;
       }
       if (document.getElementById("pagelens-preview-script")) return;
+      const libraries = ["fflate.js", "highlight.js", "prettier.js", "prettier-html.js", "prettier-postcss.js", "prettier-babel.js", "prettier-estree.js", "prettier-typescript.js", "prettier-markdown.js", "prettier-yaml.js", "prettier-graphql.js", "font-catalog.js"];
+      for (const library of libraries) {
+        await new Promise((resolve) => {
+          const script = document.createElement("script");
+          script.src = `vendor/${library}`;
+          script.onload = resolve;
+          script.onerror = resolve;
+          document.head.appendChild(script);
+        });
+      }
       const script = document.createElement("script");
       script.id = "pagelens-preview-script";
       script.src = "content.js?preview=" + Date.now();
