@@ -2358,6 +2358,31 @@
       layout: `<h1>Move & delete</h1><p>Select an element, then move it before or after a sibling or remove it.</p>${button("Pick element", "pick", true)}${button(state.arranging ? "Stop drag arrange" : "Drag arrange", "arrange-toggle")}${selected || ""}${info ? `<div class="stack" style="margin-top:9px">${button("Move earlier", "move-up")}${button("Move later", "move-down")}${button("Remove element", "remove", false, "danger")}</div>` : ""}<div class="hint" style="margin-top:12px">Drag arrange reorders siblings under the same parent to preserve the page structure. All edits affect this tab only and can be reviewed in Changes.</div><div class="status"></div>`
     };
     main.innerHTML = pages[state.tool] || "";
+    if (state.tool === "design-md") {
+      const card = main.querySelector(".card");
+      if (card) {
+        const heading = document.createElement("h2");
+        heading.textContent = "Measured sections and assets";
+        card.appendChild(heading);
+        for (const section of designDetails.referenceSections) {
+          const entry = document.createElement("details");
+          entry.className = "asset";
+          const summary = document.createElement("summary");
+          summary.textContent = `${section.heading || section.tag} · ${section.size}`;
+          const source = document.createElement("pre");
+          source.className = "code";
+          source.textContent = [section.selector, section.css, ...section.samples.map((sample) => `${sample.selector}\n${sample.css}`), ...section.assets.map((asset) => `${asset.type}: ${asset.url}`)].join("\n\n");
+          entry.append(summary, source);
+          card.appendChild(entry);
+        }
+        if (!designDetails.referenceSections.length) {
+          const empty = document.createElement("div");
+          empty.className = "muted";
+          empty.textContent = "No visible sections detected.";
+          card.appendChild(empty);
+        }
+      }
+    }
     if (state.tool === "prompt") {
       const promptBox = main.querySelector("#prompt-text");
       if (promptBox) promptBox.value = state.promptDraft || promptText;
@@ -2657,7 +2682,7 @@
       notify(htmlMode ? "Standalone HTML downloaded." : "Page UI ZIP downloaded.");
       return;
     }
-    if (action === "design-md") { downloadText(detailsMarkdown(), `${safeFilename(document.title)}-design.md`, "text/markdown"); notify("Design MD downloaded."); return; }
+    if (action === "design-md") { downloadText(detailsMarkdown(), "DESIGN.md", "text/markdown"); notify("Design MD downloaded."); return; }
     if (action === "copy-md") return copy(detailsMarkdown());
     if (action === "download-skill") { downloadText(detailsSkillMarkdown(), "SKILL.md", "text/markdown"); notify("Design SKILL.md downloaded."); return; }
     if (action === "copy-skill") return copy(detailsSkillMarkdown());
