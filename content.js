@@ -155,14 +155,67 @@
       #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#202635;color:#f5f7fb;border:1px solid #414b60;padding:8px 12px;border-radius:9px;box-shadow:0 6px 24px #0008;display:none;pointer-events:none}
       .welcome{padding-top:2px}.feature{font-size:13px;font-weight:600;line-height:1.45;color:#dedee7;padding:9px 0;border-bottom:1px solid #30313c}.feature:last-child{border:0}
       @media(max-width:640px){#panel{width:calc(100vw - 16px);bottom:8px;border-radius:16px}#panel.expanded{max-height:calc(100vh - 16px)}#panel.sidebar{left:8px;right:8px;top:8px;bottom:8px;width:calc(100vw - 16px);height:calc(100vh - 16px)}#panel.sidebar:not(.expanded){left:auto;right:8px;top:50%;bottom:auto;transform:translateY(-50%);width:72px;height:auto;max-height:calc(100vh - 16px)}header{height:50px;padding:0 12px}nav{padding:8px}.navbtn{width:74px;height:60px;flex-basis:74px;font-size:11px}main{padding:16px 15px 18px;max-height:calc(100vh - 190px)}.kv{grid-template-columns:95px minmax(0,1fr)}#panel.sidebar nav{width:72px;flex-basis:72px;padding:6px 4px}.compare-wrap{grid-template-columns:1fr 1fr;padding:8px;gap:8px}}
+      :host{--pl-panel:#14151b;--pl-surface:#1c1e27;--pl-surface-hover:#282b37;--pl-line:#343745;--pl-text:#f5f5f8;--pl-muted:#b9bdcb;--pl-accent:#bba1ff;--pl-accent-strong:#7050d8}
+      #panel{border:1px solid #41404e;border-radius:20px;box-shadow:0 18px 56px #0006,0 2px 12px #0005;overflow:hidden;letter-spacing:0}
+      #panel:not(.minimized) header{display:flex;height:52px;padding:0 12px 0 16px;gap:8px;background:#1a1b23;border-bottom:1px solid var(--pl-line)}
+      .brand{gap:10px;font-size:15px;font-weight:750;letter-spacing:-.025em;min-width:0}
+      .logo{width:30px;height:30px;border-radius:10px;background:#bba1ff;color:#211436;flex:none}
+      .logo svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+      .brand-caption{font-size:11px;font-weight:550;letter-spacing:0;color:var(--pl-muted);border-left:1px solid #414351;padding-left:10px;white-space:nowrap}
+      header button.subtle{display:grid;place-items:center;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:9px;color:var(--pl-muted);font-size:16px}
+      header button.subtle:hover{background:#292b37;border-color:#414452;color:#fff}
+      header button svg,.search-trigger svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+      header .search-trigger{display:flex;align-items:center;gap:7px;padding:6px 10px;height:32px;border-radius:9px;background:#242630;border:1px solid #393c49;color:#c6c9d5;font-size:12px;font-weight:600}
+      header .search-trigger:hover{background:#30323e;color:white}
+      nav{background:#191a22;border-top:1px solid var(--pl-line);padding:9px 12px;gap:5px;scrollbar-width:thin;scrollbar-color:#494552 transparent;scroll-padding:12px}
+      .navbtn{height:56px;width:76px;flex-basis:76px;gap:5px;border:1px solid transparent;background:transparent;border-radius:11px;font-size:11px;font-weight:650;color:#c4c7d2;letter-spacing:0;position:relative}
+      .navbtn .tool-icon,.navbtn .tool-icon svg{width:20px;height:20px;color:inherit}
+      .navbtn:hover{background:#262834;border-color:#3d4050;color:#fff}
+      .navbtn.active{background:#302644;border:1px solid #7961b1;box-shadow:inset 0 0 0 1px #bba1ff20;color:#e8ddff}
+      #panel.sidebar nav{border-top:0;background:#191a22}
+      #panel.sidebar .navbtn{height:54px;flex-basis:54px}
+      #panel.sidebar:not(.expanded):not(.minimized) header{height:auto;flex-direction:column;padding:8px 4px;gap:4px}
+      #panel.sidebar:not(.expanded):not(.minimized) .brand{flex:none}
+      #panel.sidebar:not(.expanded):not(.minimized) .brand span,#panel.sidebar:not(.expanded):not(.minimized) .search-trigger span{display:none}
+      #panel.sidebar:not(.expanded):not(.minimized) .search-trigger{width:32px;justify-content:center;padding:0}
+      #panel.sidebar.expanded .brand-caption{display:none}
+      main{padding:20px 24px 22px;background:#14151b;max-height:min(500px,calc(100vh - 190px))}
+      main h1{font-size:24px;font-weight:750;line-height:1.2;letter-spacing:-.035em;margin:0 0 6px;color:#f7f6fb}
+      main h2{font-size:15px;font-weight:700;line-height:1.35;letter-spacing:-.015em;margin:20px 0 8px;color:#eeedf5}
+      main p{font-size:14px;line-height:1.55;color:var(--pl-muted);margin:0 0 14px;font-weight:450}
+      .card{border-radius:14px;background:var(--pl-surface);border-color:var(--pl-line);padding:15px;margin:12px 0}
+      main button{border-radius:10px;background:#242631;border-color:#3b3e4d;font-size:13px;font-weight:650;min-height:34px;padding:8px 12px}
+      main button.primary{background:#7453dc;border-color:#8869eb;color:#fff;box-shadow:0 2px 8px #24134d66}
+      main button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+      .hint{background:#21232d;border:1px solid #333644;border-radius:11px;color:#bfc3d1;font-size:12px;line-height:1.55}
+      input[type=text],input[type=search],select,textarea{background:#191b23;border-color:#3a3d4c;border-radius:10px;color:var(--pl-text)}
+      .check-row{background:#22242e;border:1px solid #3b3e4b;border-radius:9px;color:#dddde7}
+      #footer{background:#1a1b23;border-top:1px solid var(--pl-line);padding:6px 14px;font-size:11px}
+      #tool-search{position:fixed;width:min(380px,calc(100vw - 24px));max-height:min(440px,65vh);padding:12px;background:#20222c;color:var(--pl-text);border:1px solid #444655;border-radius:14px;box-shadow:0 12px 36px #0009;z-index:2147483647;overflow:auto;scrollbar-width:thin;pointer-events:auto}
+      #tool-search[hidden]{display:none}
+      #tool-search input{margin-bottom:8px}
+      #tool-search-results{display:grid;gap:3px}
+      .search-result{display:flex;align-items:center;gap:10px;text-align:left;background:transparent;border:1px solid transparent;border-radius:9px;padding:8px;width:100%}
+      .search-result:hover,.search-result:focus-visible{background:#302941;border-color:#69578c}
+      .search-result .tool-icon{width:21px;height:21px;flex:none;color:#c6b4ff}
+      .search-result svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+      .search-result small{display:block;color:var(--pl-muted);font-size:11px;font-weight:450;line-height:1.35}
+      .tool-context{display:flex;align-items:center;gap:7px;margin:0 0 9px;color:#c5b4ff;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
+      .tool-context::before{content:"";width:16px;height:2px;background:#a58cf3;border-radius:2px}
+      .tool-context .context-divider{color:#696779;letter-spacing:0}
+      main :is(input,select,textarea):focus-visible{border-color:var(--pl-accent);outline:2px solid #bba1ff65;outline-offset:1px}
+      main .row:has(>button){gap:7px}
+      @media(max-width:640px){#panel:not(.minimized) header{height:46px;padding:0 8px 0 12px}.brand-caption,.search-trigger span{display:none}header .search-trigger{width:32px;justify-content:center;padding:0}main{padding:16px;max-height:calc(100vh - 165px)}main h1{font-size:21px}.navbtn{height:52px;width:68px;flex-basis:68px}#panel.sidebar .brand-caption{display:none}}
+      @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
     </style>
     <div id="highlight"></div>
     <section id="panel" role="dialog" aria-label="PageLens website toolkit">
-      <header><div class="brand"><div class="logo">P</div>PageLens</div><button class="subtle" data-action="settings" title="Workspace settings" aria-label="Workspace settings">⚙</button><button class="subtle" data-action="minimize" title="Minimize to page edge" aria-label="Minimize PageLens to page edge">—</button><button class="subtle" data-action="close" title="Back to tools">⌄</button></header>
+      <header><div class="brand"><div class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.4-6 9-6 9 6 9 6-3.4 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2.6"/></svg></div><span>PageLens</span><span class="brand-caption">Design toolkit</span></div><button class="search-trigger" data-action="tool-search-toggle" aria-label="Search tools" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><span>Find tool</span></button><button class="subtle" data-action="settings" title="Workspace settings" aria-label="Workspace settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m9.5 3-.6 2.2-2 .9-2-.9-2 3.5 1.8 1.6v2.4l-1.8 1.6 2 3.5 2-.9 2 .9.6 2.2h4.1l.6-2.2 2-.9 2 .9 2-3.5-1.8-1.6v-2.4l1.8-1.6-2-3.5-2 .9-2-.9L13.6 3Z"/></svg></button><button class="subtle" data-action="minimize" title="Minimize to page edge" aria-label="Minimize PageLens to page edge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><button class="subtle" data-action="close" title="Back to tools" aria-label="Back to tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></header>
       <div id="body"><nav id="nav"></nav><main id="main"></main></div>
       <div id="footer"><span class="grow">Local page tools · Changes are temporary</span><button class="subtle" data-action="undo">Undo</button></div>
       <button id="restore-minimized" data-action="restore" title="Restore PageLens" aria-label="Restore PageLens">P</button>
     </section>
+    <div id="tool-search" hidden><input id="tool-search-input" type="search" placeholder="Search tools…" aria-label="Search PageLens tools"><div id="tool-search-results"></div></div>
     <div id="toast" role="status"></div>
   `;
 
@@ -171,6 +224,49 @@
   const nav = shadow.getElementById("nav");
   const highlight = shadow.getElementById("highlight");
   const toast = shadow.getElementById("toast");
+  const toolSearch = shadow.getElementById("tool-search");
+  const toolSearchInput = shadow.getElementById("tool-search-input");
+  const toolSearchTrigger = shadow.querySelector("[data-action='tool-search-toggle']");
+  function showToolSearch(open) {
+    toolSearch.hidden = !open;
+    toolSearchTrigger.setAttribute("aria-expanded", String(open));
+    if (open) {
+      const anchor = toolSearchTrigger.getBoundingClientRect();
+      const width = Math.min(380, innerWidth - 24);
+      toolSearch.style.left = `${Math.max(12, Math.min(innerWidth - width - 12, anchor.right - width))}px`;
+      const below = innerHeight - anchor.bottom - 12;
+      const above = anchor.top - 12;
+      if (below >= Math.min(300, above)) { toolSearch.style.top = `${anchor.bottom + 6}px`; toolSearch.style.bottom = "auto"; }
+      else { toolSearch.style.bottom = `${innerHeight - anchor.top + 6}px`; toolSearch.style.top = "auto"; }
+      toolSearch.style.maxHeight = `${Math.max(100, Math.min(440, Math.max(below, above) - 6))}px`;
+      toolSearchInput.value = ""; renderToolSearch(); toolSearchInput.focus();
+    }
+    else toolSearchTrigger.focus({ preventScroll: true });
+  }
+  function renderToolSearch() {
+    const query = toolSearchInput.value.trim().toLowerCase();
+    const matches = tools.filter((tool) => `${tool[1]} ${tool[2]} ${tool[3] || ""}`.toLowerCase().includes(query));
+    shadow.getElementById("tool-search-results").innerHTML = matches.map((tool) => `<button class="search-result" data-action="search-open-tool" data-search-tool="${tool[0]}"><span class="tool-icon">${icons[tools.indexOf(tool)]}</span><span>${esc(tool[1])}<small>${esc(tool[2])}</small></span></button>`).join("") || `<div class="hint">No tools match your search.</div>`;
+  }
+  toolSearchInput.addEventListener("input", renderToolSearch);
+  toolSearch.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); showToolSearch(false); }
+    if (event.key === "Enter" && event.target === toolSearchInput) { event.preventDefault(); toolSearch.querySelector(".search-result")?.click(); }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const results = [...toolSearch.querySelectorAll(".search-result")];
+      if (!results.length) return;
+      event.preventDefault();
+      const current = results.indexOf(shadow.activeElement);
+      const next = event.key === "ArrowDown" ? Math.min(current + 1, results.length - 1) : current - 1;
+      if (next < 0) toolSearchInput.focus(); else results[next].focus();
+    }
+  });
+  shadow.addEventListener("pointerdown", (event) => {
+    if (!toolSearch.hidden && !toolSearch.contains(event.target) && !toolSearchTrigger.contains(event.target)) {
+      toolSearch.hidden = true;
+      toolSearchTrigger.setAttribute("aria-expanded", "false");
+    }
+  });
   const defaultPreferences = { dock: "bottom", captureMode: "visible", responsiveWidths: [375, 768, 1280], responsiveSyncScroll: false, responsiveOverlayOpacity: 50, hiddenTools: [], toolOrder: tools.map((item) => item[0]), cloneIncludes: { assets: true, fonts: true, media: true } };
   const state = { tool: null, minimized: false, selected: null, picking: false, arranging: false, arrangeDragEl: null, arrangeOriginalParent: null, arrangeOriginalNext: null, textEditing: false, textEditElement: null, textEditBefore: "", textEditBeforeHtml: "", textEditOldAttr: null, measuring: false, fontInspecting: false, firstPoint: null, history: [], changeLog: [], changeDraft: "", styleEditOpen: false, fontStyle: null, fontLink: null, fontCatalog: null, fontCatalogLoading: false, fontCatalogLoaded: false, responsiveFrames: [], responsiveBoundFrames: new WeakMap(), responsiveSyncing: false, responsiveOverlayUrl: "", responsiveOverlayEnabled: false, screenshotCanvas: null, originalScreenshot: null, editorMode: "view", editorHistory: [], editorRedo: [], annotationColor: "#ff4d8d", annotationText: "Note", captureCancel: false, capturing: false, assets: null, selectedAssets: new Set(), clonePreviewHtml: "", clonePreviewCss: "", clonePreviewViewport: { width: 0, height: 0 }, cloneZipFiles: [], cloneSelectedFile: "index.html", clonePackageReady: false, clonePreviewObjectUrl: "", cloneCodeFindCursor: 0, cloneAssetReport: null, clonePromptPreparing: false, clonePromptCancel: false, clonePromptDraft: "", techStackResults: null, techStackCheckedAt: "", aiSlopChecks: null, aiSlopFindings: [], aiSlopScore: null, aiSlopCheckedAt: "", promptInputs: { goal: "", audience: "", framework: "" }, promptDraft: "", preferences: { ...defaultPreferences } };
   const icons = [
@@ -400,7 +496,7 @@
     tools.filter((item) => !ordered.includes(item)).forEach((item) => ordered.push(item));
     nav.innerHTML = ordered.filter((item) => !state.preferences.hiddenTools.includes(item[0])).map((item) => {
       const iconIndex = tools.indexOf(item);
-      return `<button class="navbtn ${state.tool === item[0] ? "active" : ""}" data-tool="${item[0]}" title="${esc(item[1])}" aria-label="${esc(item[1])}"><span class="tool-icon">${icons[iconIndex]}</span><span class="tool-label">${esc(item[3] || item[1])}</span></button>`;
+      return `<button class="navbtn ${state.tool === item[0] ? "active" : ""}" data-tool="${item[0]}" title="${esc(item[1])}" aria-label="${esc(item[1])}" ${state.tool === item[0] ? 'aria-current="true"' : ""}><span class="tool-icon">${icons[iconIndex]}</span><span class="tool-label">${esc(item[3] || item[1])}</span></button>`;
     }).join("");
     panel.classList.toggle("sidebar", state.preferences.dock === "sidebar");
   }
@@ -2573,6 +2669,13 @@
       layout: `<h1>Move & delete</h1><p>Select an element, then move it before or after a sibling or remove it.</p>${button("Pick element", "pick", true)}${button(state.arranging ? "Stop drag arrange" : "Drag arrange", "arrange-toggle")}${selected || ""}${info ? `<div class="stack" style="margin-top:9px">${button("Move earlier", "move-up")}${button("Move later", "move-down")}${button("Remove element", "remove", false, "danger")}</div>` : ""}<div class="hint" style="margin-top:12px">Drag arrange reorders siblings under the same parent to preserve the page structure. All edits affect this tab only and can be reviewed in Changes.</div><div class="status"></div>`
     };
     main.innerHTML = pages[state.tool] || "";
+    const toolInfo = tools.find((item) => item[0] === state.tool);
+    if (toolInfo && main.firstElementChild) {
+      const context = document.createElement("div");
+      context.className = "tool-context";
+      context.textContent = "PageLens · " + toolInfo[1];
+      main.prepend(context);
+    }
     if (state.tool === "design-md") {
       const card = main.querySelector(".card");
       if (card) {
@@ -2802,9 +2905,21 @@
     const actionButton = event.target.closest("[data-action]");
     if (!actionButton) return;
     const action = actionButton.dataset.action;
+    if (action === "tool-search-toggle") { showToolSearch(toolSearch.hidden); return; }
+    if (action === "search-open-tool") {
+      const tool = actionButton.dataset.searchTool;
+      if (tools.some((item) => item[0] === tool)) {
+        showToolSearch(false);
+        state.tool = tool;
+        state.minimized = false;
+        render();
+        nav.querySelector(`[data-tool="${CSS.escape(tool)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+      return;
+    }
     if (action === "minimize") { state.minimized = true; render(); return; }
     if (action === "restore") { state.minimized = false; render(); return; }
-    if (action === "close") { if (state.textEditing) finishTextEditing(false); state.arranging = false; state.arrangeDragEl = null; state.tool = null; state.minimized = false; state.fontInspecting = false; highlight.removeAttribute("data-font-tip"); finishPick(); render(); return; }
+    if (action === "close") { if (!toolSearch.hidden) showToolSearch(false); if (state.textEditing) finishTextEditing(false); state.arranging = false; state.arrangeDragEl = null; state.tool = null; state.minimized = false; state.fontInspecting = false; highlight.removeAttribute("data-font-tip"); finishPick(); render(); return; }
     if (action === "settings") { state.tool = "settings"; render(); return; }
     if (action === "move-tool") {
       const from = Number(actionButton.dataset.index), to = from + (actionButton.dataset.direction === "up" ? -1 : 1);
