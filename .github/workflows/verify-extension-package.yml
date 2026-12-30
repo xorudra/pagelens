@@ -25,7 +25,7 @@ jobs:
           from pathlib import Path
 
           root = Path.cwd()
-          expected = {
+          root_files = {
               "manifest.json",
               "content.js",
               "background.js",
@@ -34,6 +34,20 @@ jobs:
               "icon48.png",
               "icon128.png",
           }
+          vendor_files = {
+              path.relative_to(root).as_posix()
+              for path in (root / "vendor").rglob("*") if path.is_file()
+          }
+          required_vendor = {
+              "vendor/fflate.js", "vendor/highlight.js", "vendor/prettier.js",
+              "vendor/font-catalog.js", "vendor/font-library.zip",
+              "vendor/prettier-html.js", "vendor/prettier-postcss.js",
+              "vendor/prettier-babel.js", "vendor/prettier-estree.js",
+              "vendor/prettier-typescript.js", "vendor/prettier-markdown.js",
+              "vendor/prettier-yaml.js", "vendor/prettier-graphql.js",
+          }
+          assert required_vendor <= vendor_files, f"Missing bundled tools: {sorted(required_vendor - vendor_files)}"
+          expected = root_files | vendor_files
 
           manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
           assert manifest.get("manifest_version") == 3, "Expected a Manifest V3 extension"
@@ -45,12 +59,12 @@ jobs:
           with zipfile.ZipFile(root / "pagelens.zip") as package:
               names = package.namelist()
               assert len(names) == len(set(names)), "ZIP contains duplicate paths"
-              assert set(names) == expected, f"Unexpected ZIP files: {sorted(names)}"
+              assert set(names) == expected, f"ZIP mismatch. Missing: {sorted(expected - set(names))}; extra: {sorted(set(names) - expected)}"
               for name in sorted(expected):
                   assert package.read(name) == (root / name).read_bytes(), f"ZIP is out of sync: {name}"
 
           host_css = (root / "host.css").read_text(encoding="utf-8")
           assert "font-family:" in host_css and "!important" in host_css, "Host typography reset is missing"
-          print(f"PageLens package verified: {len(expected)} root files match the manifest and source files.")
+          print(f"PageLens package verified: {len(expected)} files match the repository.")
           PY
 
